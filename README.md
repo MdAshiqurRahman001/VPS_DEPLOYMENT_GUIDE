@@ -315,7 +315,7 @@ chmod 600 /home/deploy/.ssh/authorized_keys
 Connect:
 
 ```bash
-ssh deploy@YOUR_VPS_IP
+ssh root@YOUR_VPS_IP
 ```
 
 Verify the user:
