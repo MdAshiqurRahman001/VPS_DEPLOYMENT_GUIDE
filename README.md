@@ -1,6 +1,6 @@
 # 🚀 Complete VPS Deployment Guide Using Termius
 
-Ubuntu Server 24.04 LTS | Node.js | Express.js | Prisma | MongoDB Atlas | Next.js | PM2 | Nginx | HTTPS
+Ubuntu Server | Node.js | Express.js | Prisma | MongoDB Atlas | Next.js | PM2 | Nginx | HTTPS
 
 ---
 
@@ -8,16 +8,13 @@ Ubuntu Server 24.04 LTS | Node.js | Express.js | Prisma | MongoDB Atlas | Next.j
 
 | Task | Section |
 |---|---|
-| Setup a new VPS | Part 1 |
+| Setup a fresh VPS | Part 1 |
 | Deploy backend | Part 2 |
 | Deploy frontend | Part 3 |
 | Update backend after GitHub push | Part 4 |
 | Update frontend after GitHub push | Part 5 |
 | Update dependencies and environment variables | Part 6 |
-| Deploy another project | Part 7 |
-| Useful commands | Part 8 |
-| Fix failed updates | Part 9 |
-| Termius disconnected | Part 10 |
+| Troubleshooting and recovery | Part 7 |
 
 ---
 
@@ -25,7 +22,7 @@ Ubuntu Server 24.04 LTS | Node.js | Express.js | Prisma | MongoDB Atlas | Next.j
 
 You need:
 
-- Ubuntu Server 24.04 LTS
+- Ubuntu VPS
 - Termius installed
 - Root access to your VPS
 - GitHub repositories
@@ -34,9 +31,11 @@ You need:
 
 This guide assumes:
 
+- Bash
 - Node.js 22
 - npm
-- Each application has its own package.json and package-lock.json
+- Separate backend and frontend repositories
+- Each repository contains package.json and package-lock.json at its root
 - Backend supports npm run build and npm start
 - Backend uses Prisma with MongoDB Atlas
 - Backend loads environment variables from .env
@@ -44,7 +43,7 @@ This guide assumes:
 - Frontend uses standard Next.js server deployment
 - Your default GitHub branch contains production code
 
-Projects using shared workspace lockfiles, static exports, custom startup commands, Redis or separate workers require additional configuration.
+Projects using different frameworks, shared workspace lockfiles, custom startup commands or additional services require corresponding changes.
 
 ---
 
@@ -55,7 +54,7 @@ Projects using shared workspace lockfiles, static exports, custom startup comman
 3. Copy one command box.
 4. Paste it into Termius.
 5. Press Enter.
-6. Wait for it to finish.
+6. Wait for the command to finish.
 7. Continue to the next command.
 
 Whenever a command asks for information, type your own answer and press Enter.
@@ -77,9 +76,35 @@ Whenever a file opens in your terminal:
 
 ---
 
-# Multiple Project Planning
+# Project Folder Structure
 
-You can host multiple projects on the same VPS.
+Every project will have one main folder containing its backend and frontend.
+
+```text
+/home/deploy/projects/
+└── shop/
+    ├── backend/
+    └── frontend/
+```
+
+For multiple projects:
+
+```text
+/home/deploy/projects/
+├── shop/
+│   ├── backend/
+│   └── frontend/
+├── food/
+│   ├── backend/
+│   └── frontend/
+└── travel/
+    ├── backend/
+    └── frontend/
+```
+
+---
+
+# Multiple Project Planning
 
 | Project | Frontend | Backend | Frontend Port | Backend Port |
 |---|---|---|---|---|
@@ -88,7 +113,9 @@ You can host multiple projects on the same VPS.
 | travel | travel.com | api.travel.com | 3002 | 5002 |
 | school | school.com | api.school.com | 3003 | 5003 |
 
-Every project needs a unique project name, domain and port.
+These are examples. Enter your actual project information when prompted.
+
+Every project needs a unique project name, domains and ports.
 
 All projects will share:
 
@@ -101,7 +128,7 @@ All projects will share:
 
 Only host trusted projects together. Every application running as deploy can access the same user's files and GitHub key.
 
-Prefer a GitHub account with read-only access to the required repositories.
+Use a clean server and keep credentials out of GitHub.
 
 ---
 
@@ -157,13 +184,7 @@ In your VPS provider's firewall, allow the following ports.
 
 Keep application and database ports private.
 
-**Only run the following firewall commands if your SSH port is 22 and this is a fresh VPS.**
-
-If you use a custom SSH port, preserve its existing firewall rule and allow ports 80 and 443.
-
-```bash
-ufw default deny incoming
-```
+If you use a custom SSH port, replace 22 with your actual SSH port before enabling the firewall.
 
 ```bash
 ufw allow 22/tcp
@@ -191,7 +212,7 @@ Open another Termius connection and confirm you can still log in before closing 
 
 ## STEP 4 — Create One Deploy User
 
-Skip this command if deploy already exists.
+Skip this command if the deploy user already exists.
 
 ```bash
 adduser --disabled-password --gecos "" deploy
@@ -202,8 +223,6 @@ This creates the following directory.
 ```text
 /home/deploy
 ```
-
-All projects will be stored inside this user's home directory.
 
 ---
 
@@ -293,7 +312,7 @@ Enter the same passphrase again.
 
 Remember this passphrase because GitHub operations may ask for it later.
 
-If asked to overwrite an existing SSH key, answer `no`. Reuse the existing key if it belongs to your GitHub account.
+If asked to overwrite an existing SSH key, answer `no`.
 
 ---
 
@@ -334,6 +353,8 @@ Enter the following information.
 Click Add SSH key.
 
 If your organization requires SSO, authorize the SSH key for that organization.
+
+Prefer a GitHub account with read-only repository access.
 
 Never share your private SSH key.
 
@@ -404,8 +425,10 @@ Add the following record.
 Example:
 
 ```text
-api.shop.com
+api.example.com
 ```
+
+You can use another subdomain if required.
 
 If using Cloudflare, select DNS Only during deployment.
 
@@ -424,16 +447,20 @@ Remove incorrect AAAA records for this hostname if your VPS does not have workin
 
 Make sure your MongoDB database user has permission to access the correct database.
 
-Keep your MongoDB Atlas connection string ready.
+Get your connection string from:
+
+```text
+MongoDB Atlas → Connect → Drivers
+```
+
+Keep your connection string ready.
 
 ---
 
 ## STEP 18 — Enter Backend Project Name
 
-Use lowercase English letters only.
-
 ```bash
-read -rp "New project name, lowercase letters: " APP
+read -rp "Project name: " APP
 ```
 
 Example answer:
@@ -442,20 +469,38 @@ Example answer:
 shop
 ```
 
-Use a project name containing 2–24 lowercase letters.
+Supported characters:
+
+- Lowercase English letters
+- Numbers
+- Hyphens
+- Underscores
+
+Start the project name with a letter or number.
+
+Examples:
+
+```text
+shop
+shop2026
+my-shop
+my_shop
+```
+
+Remember this project name. You will use the same name during frontend deployment.
 
 ---
 
 ## STEP 19 — Enter Backend Domain
 
 ```bash
-read -rp "API hostname, no https:// or slash: " SITE
+read -rp "Hostname without https:// or slash: " SITE
 ```
 
 Example answer:
 
 ```text
-api.shop.com
+api.example.com
 ```
 
 ---
@@ -463,7 +508,7 @@ api.shop.com
 ## STEP 20 — Enter Backend Port
 
 ```bash
-read -rp "API port, 5000 to 5999: " NUM
+read -rp "Port (5000–5999): " NUM
 ```
 
 Example answer:
@@ -478,10 +523,29 @@ Keep this Termius tab open until backend deployment is complete.
 
 ---
 
-## STEP 21 — Confirm Project Name and Port
+## STEP 21 — Confirm Backend Project and Port
+
+Copy the entire command box.
 
 ```bash
-[[ "$APP" =~ ^[a-z]{2,24}$ && "$SITE" =~ ^api\.[a-z0-9.-]+\.[a-z]+$ && "$NUM" =~ ^5[0-9]{3}$ && ! -e "/home/deploy/projects/$APP" && ! -e "/etc/nginx/conf.d/$SITE.conf" ]] && ! ss -Hlt "sport = :$NUM" | grep -q . && echo Ready
+BASE="/home/deploy/projects/$APP"
+if [[ ! "$APP" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+  echo "Invalid project name."
+elif [[ ! "$SITE" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
+  echo "Enter a lowercase hostname without a protocol or path."
+elif [[ ! "$NUM" =~ ^5[0-9]{3}$ ]]; then
+  echo "Choose a port from 5000 to 5999."
+elif [[ -e "$BASE" || -L "$BASE" ]]; then
+  echo "Project already exists. Choose another name."
+elif [[ -e "/etc/nginx/conf.d/$SITE.conf" || -L "/etc/nginx/conf.d/$SITE.conf" ]]; then
+  echo "Nginx configuration already exists. See Part 7."
+elif ! LISTENERS=$(ss -Hlt "sport = :$NUM"); then
+  echo "Could not check the port."
+elif [[ -n "$LISTENERS" ]]; then
+  echo "Port $NUM is in use. Choose another port."
+else
+  echo "Ready"
+fi
 ```
 
 Expected result:
@@ -490,7 +554,7 @@ Expected result:
 Ready
 ```
 
-If Ready does not appear, stop and repeat Steps 18–20 using valid, unused values.
+If you receive another message, correct the reported problem and repeat the check.
 
 ---
 
@@ -505,7 +569,11 @@ cd /home/deploy && sudo -Hu deploy env APP="$APP" NUM="$NUM" bash -i
 ## STEP 23 — Create Project Directory
 
 ```bash
-mkdir "$HOME/projects/$APP" && cd "$HOME/projects/$APP"
+mkdir "$HOME/projects/$APP"
+```
+
+```bash
+cd "$HOME/projects/$APP"
 ```
 
 ---
@@ -521,54 +589,52 @@ Open your backend GitHub repository.
 Example:
 
 ```text
-git@github.com:username/shop-backend.git
+git@github.com:username/backend.git
 ```
 
 Run:
 
 ```bash
-read -rp "Backend SSH link: " REPO && git clone -- "$REPO" backend
+read -rp "GitHub SSH link: " REPO
 ```
 
 Paste your backend SSH link and press Enter.
 
+```bash
+git clone -- "$REPO" backend
+```
+
 Enter your SSH key passphrase if requested.
+
+Your folder structure will now be:
+
+```text
+projects/
+└── shop/
+    └── backend/
+```
 
 ---
 
 ## STEP 25 — Enter Backend Folder
 
 ```bash
-read -rp "Backend folder: " DIR && cd "$HOME/projects/$APP/backend/${DIR:-.}" && test -f package.json && test -f package-lock.json && printf '\n.env\n' >> "$(git rev-parse --git-path info/exclude)" && git check-ignore -q .env && pwd > "$HOME/projects/$APP/api-path" && echo "Folder ready"
+cd backend
 ```
 
-If package.json is directly inside your repository, simply press Enter.
+Confirm the required package files exist and protect your environment file from Git.
 
-If your repository looks like this:
-
-```text
-repository/
-├── backend/
-│   ├── package.json
-│   └── package-lock.json
-└── frontend/
-```
-
-Type:
-
-```text
-backend
+```bash
+test -f package.json && test -f package-lock.json && echo '.env' >> .git/info/exclude && git check-ignore -q .env && echo Ready
 ```
 
 Expected result:
 
 ```text
-Folder ready
+Ready
 ```
 
-If this message does not appear, stop and check your folder name, package-lock.json and whether Git tracks your .env file.
-
-This command saves your backend folder location for future updates.
+If Ready does not appear, stop and check whether package.json and package-lock.json exist and whether Git tracks .env.
 
 ---
 
@@ -586,11 +652,11 @@ Example only:
 NODE_ENV=production
 PORT=5000
 
-DATABASE_URL="mongodb+srv://USERNAME:PASSWORD@CLUSTER.mongodb.net/shop?retryWrites=true&w=majority"
+DATABASE_URL="mongodb+srv://USERNAME:PASSWORD@HOST/DATABASE?retryWrites=true&w=majority"
 
-CLIENT_URL=https://shop.com
+FRONTEND_BASE_URL="https://example.com"
 
-JWT_SECRET=YOUR_REAL_SECRET
+JWT_SECRET="YOUR_SECURE_SECRET"
 ```
 
 Important:
@@ -598,8 +664,9 @@ Important:
 - Use your actual environment variable names.
 - Use the backend port entered in Step 20.
 - Include your database name in DATABASE_URL.
+- URL-encode special characters in your database password.
 - Include all secrets required by your application.
-- Configure CORS to allow your frontend domains.
+- Configure CORS to allow your frontend domain.
 - Use production URLs.
 - Do not copy example credentials literally.
 
@@ -614,7 +681,7 @@ Save the file.
 ## STEP 27 — Confirm Database and Port Configuration
 
 ```bash
-node --env-file=.env -e 'if(process.env.PORT!==process.env.NUM || process.env.NODE_ENV!=="production") throw Error("Fix PORT or NODE_ENV"); const u=new URL(process.env.DATABASE_URL); if(!u.pathname.slice(1)) throw Error("Missing database name"); console.log(u.hostname,u.pathname)'
+node -e 'const e=require("node:util").parseEnv(require("node:fs").readFileSync(".env","utf8")); if(e.PORT!==process.env.NUM || e.NODE_ENV!=="production") throw Error("Fix PORT or NODE_ENV"); const u=new URL(e.DATABASE_URL); if(u.pathname.length<2) throw Error("Missing database name"); console.log(u.hostname,u.pathname)'
 ```
 
 Confirm the displayed MongoDB cluster and database name are correct.
@@ -685,7 +752,9 @@ Expected example:
 127.0.0.1:5000
 ```
 
-If nothing appears, or if it shows 0.0.0.0 or *, stop and correct your backend configuration.
+If nothing appears, stop and check your backend logs.
+
+If it listens on all interfaces, configure your backend to bind to 127.0.0.1 before continuing.
 
 ---
 
@@ -694,7 +763,7 @@ If nothing appears, or if it shows 0.0.0.0 or *, stop and correct your backend c
 Enter an existing public GET endpoint that normally returns HTTP 200.
 
 ```bash
-read -rp "Public API path: " ROUTE
+read -rp "Path starting with /: " ROUTE
 ```
 
 Example answer:
@@ -721,11 +790,7 @@ Expected result:
 HTTP 200
 ```
 
-If it fails, view your backend logs.
-
-```bash
-pm2 logs "$APP-backend" --lines 30 --nostream
-```
+A 404 may mean the endpoint is incorrect.
 
 Only continue when your backend works.
 
@@ -745,6 +810,8 @@ pm2 save
 exit
 ```
 
+Stay in the same Termius tab.
+
 ---
 
 ## STEP 37 — Create Backend Nginx Configuration
@@ -759,7 +826,6 @@ cat > "/etc/nginx/conf.d/${SITE:?}.conf" <<EOF
 server {
     listen 80;
     server_name $SITE;
-
     client_max_body_size 20m;
 
     location / {
@@ -773,7 +839,6 @@ server {
 
         proxy_set_header Upgrade \$http_upgrade;
         proxy_set_header Connection "upgrade";
-
         proxy_read_timeout 90s;
     }
 }
@@ -836,7 +901,7 @@ echo "https://$SITE"
 Example:
 
 ```text
-https://api.shop.com
+https://api.example.com
 ```
 
 Open your browser and visit your working API endpoint.
@@ -844,7 +909,7 @@ Open your browser and visit your working API endpoint.
 Example:
 
 ```text
-https://api.shop.com/health
+https://api.example.com/health
 ```
 
 Also test an endpoint that accesses your MongoDB database.
@@ -869,34 +934,51 @@ Your backend should now be:
 
 Your backend must already be working.
 
-Connect to your VPS as root.
+Open a fresh Termius connection as root.
+
+The frontend will be installed inside the same project folder as your backend.
 
 ---
 
-## STEP 42 — Configure Frontend DNS
+## STEP 42 — Configure Frontend DNS and Find Existing Project
 
 Open your domain DNS management panel.
 
-Add the following records.
+For a main domain, add:
 
 | Type | Name | Value |
 |---|---|---|
 | A | @ | YOUR_VPS_IPV4 |
-| A | www | YOUR_VPS_IPV4 |
 
-Keep your existing api record.
+For a subdomain, use the appropriate subdomain name instead.
 
-Your DNS should now look similar to:
+Example:
 
 | Type | Name | Value |
 |---|---|---|
-| A | @ | YOUR_VPS_IPV4 |
-| A | www | YOUR_VPS_IPV4 |
-| A | api | YOUR_VPS_IPV4 |
+| A | admin | YOUR_VPS_IPV4 |
 
-Remove conflicting records and stale AAAA records if IPv6 is unavailable.
+Keep your existing API record.
+
+This guide configures one frontend hostname.
 
 If using Cloudflare, select DNS Only during deployment.
+
+### Find Your Existing Project Name
+
+```bash
+ls -1 /home/deploy/projects/
+```
+
+Example output:
+
+```text
+shop
+food
+travel
+```
+
+Use the exact existing project name in the next step.
 
 ---
 
@@ -905,7 +987,7 @@ If using Cloudflare, select DNS Only during deployment.
 Use the same project name you entered during backend deployment.
 
 ```bash
-read -rp "Existing project name: " APP
+read -rp "Project name: " APP
 ```
 
 Example answer:
@@ -914,26 +996,36 @@ Example answer:
 shop
 ```
 
+Do not create a new project name for the frontend.
+
 ---
 
 ## STEP 44 — Enter Frontend Domain
 
 ```bash
-read -rp "Website domain without www or https://: " SITE
+read -rp "Hostname without https:// or slash: " SITE
 ```
 
-Example answer:
+Example answer for a main domain:
 
 ```text
-shop.com
+example.com
 ```
+
+Example answer for a subdomain:
+
+```text
+admin.example.com
+```
+
+Enter only your intended frontend hostname.
 
 ---
 
 ## STEP 45 — Enter Frontend Port
 
 ```bash
-read -rp "Website port, 3000 to 3999: " NUM
+read -rp "Port (3000–3999): " NUM
 ```
 
 Example answer:
@@ -948,10 +1040,43 @@ Keep this Termius tab open until frontend deployment is complete.
 
 ---
 
-## STEP 46 — Confirm Project and Port
+## STEP 46 — Confirm Frontend Project and Port
+
+This command checks:
+
+- Valid project name
+- Valid frontend hostname
+- Valid frontend port
+- Existing backend folder
+- Existing frontend folder
+- Existing Nginx configuration
+- Port availability
+
+It does not require an api-path or web-path file.
+
+Copy the entire command box.
 
 ```bash
-[[ "$APP" =~ ^[a-z]{2,24}$ && "$SITE" =~ ^[a-z0-9.-]+\.[a-z]+$ && "$SITE" != www.* && "$NUM" =~ ^3[0-9]{3}$ && -f "/home/deploy/projects/$APP/api-path" && ! -e "/home/deploy/projects/$APP/frontend" && ! -e "/etc/nginx/conf.d/$SITE.conf" ]] && ! ss -Hlt "sport = :$NUM" | grep -q . && echo Ready
+BASE="/home/deploy/projects/$APP"
+if [[ ! "$APP" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+  echo "Invalid project name."
+elif [[ ! "$SITE" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
+  echo "Enter a lowercase hostname without a protocol or path."
+elif [[ ! "$NUM" =~ ^3[0-9]{3}$ ]]; then
+  echo "Choose a port from 3000 to 3999."
+elif [[ ! -d "$BASE/backend" ]]; then
+  echo "Backend folder missing. Check the project name in Step 43."
+elif [[ -e "$BASE/frontend" || -L "$BASE/frontend" ]]; then
+  echo "Frontend folder already exists. See Part 7."
+elif [[ -e "/etc/nginx/conf.d/$SITE.conf" || -L "/etc/nginx/conf.d/$SITE.conf" ]]; then
+  echo "Nginx configuration already exists. See Part 7."
+elif ! LISTENERS=$(ss -Hlt "sport = :$NUM"); then
+  echo "Could not check the port."
+elif [[ -n "$LISTENERS" ]]; then
+  echo "Port $NUM is in use. Choose another port."
+else
+  echo "Ready"
+fi
 ```
 
 Expected result:
@@ -960,7 +1085,20 @@ Expected result:
 Ready
 ```
 
-If Ready does not appear, stop and correct your project name, domain or port.
+If another message appears, follow the relevant instructions below.
+
+| Message | Solution |
+|---|---|
+| Invalid project name | Repeat Step 43 |
+| Enter a lowercase hostname | Repeat Step 44 |
+| Choose a port | Repeat Step 45 |
+| Backend folder missing | Check Step 42 and repeat Step 43 |
+| Frontend folder already exists | Follow Part 7 |
+| Nginx configuration already exists | Follow Part 7 |
+| Port already in use | Choose another port in Step 45 |
+| Could not check the port | Check that iproute2 is installed |
+
+After correcting the problem, repeat Step 46.
 
 ---
 
@@ -972,11 +1110,13 @@ cd /home/deploy && sudo -Hu deploy env APP="$APP" NUM="$NUM" bash -i
 
 ---
 
-## STEP 48 — Enter Project Folder
+## STEP 48 — Enter Existing Project Folder
 
 ```bash
 cd "$HOME/projects/$APP"
 ```
+
+You are now inside the same project folder that contains your backend.
 
 ---
 
@@ -991,44 +1131,53 @@ Open your frontend GitHub repository.
 Example:
 
 ```text
-git@github.com:username/shop-frontend.git
+git@github.com:username/frontend.git
 ```
 
-If your frontend and backend are in the same repository, use the same GitHub SSH link again.
+Run:
 
 ```bash
-read -rp "Frontend SSH link: " REPO && git clone -- "$REPO" frontend
+read -rp "GitHub SSH link: " REPO
 ```
 
-Paste your frontend repository link.
+Paste your frontend SSH link.
+
+```bash
+git clone -- "$REPO" frontend
+```
 
 Enter your SSH key passphrase if requested.
+
+Your project folder structure will now be:
+
+```text
+projects/
+└── shop/
+    ├── backend/
+    └── frontend/
+```
 
 ---
 
 ## STEP 50 — Enter Frontend Folder
 
 ```bash
-read -rp "Frontend folder: " DIR && cd "$HOME/projects/$APP/frontend/${DIR:-.}" && test -f package.json && test -f package-lock.json && printf '\n.env.production\n' >> "$(git rev-parse --git-path info/exclude)" && git check-ignore -q .env.production && pwd > "$HOME/projects/$APP/web-path" && echo "Folder ready"
+cd frontend
 ```
 
-If package.json is directly inside your repository, press Enter.
+Confirm the required package files exist.
 
-If package.json is inside a folder named frontend, type:
-
-```text
-frontend
+```bash
+test -f package.json && test -f package-lock.json && echo '.env.production' >> .git/info/exclude && git check-ignore -q .env.production && echo Ready
 ```
 
 Expected result:
 
 ```text
-Folder ready
+Ready
 ```
 
-If this message does not appear, stop and check your folder name, package-lock.json and whether Git tracks .env.production.
-
-This command saves your frontend folder location for future updates.
+If Ready does not appear, stop and check whether package.json and package-lock.json exist and whether Git tracks .env.production.
 
 ---
 
@@ -1043,13 +1192,13 @@ Paste your frontend production environment variables.
 Example:
 
 ```env
-NEXT_PUBLIC_API_URL=https://api.shop.com
+NEXT_PUBLIC_API_URL=https://api.example.com
 ```
 
 If your API requires an /api prefix:
 
 ```env
-NEXT_PUBLIC_API_URL=https://api.shop.com/api
+NEXT_PUBLIC_API_URL=https://api.example.com/api
 ```
 
 Use the actual environment variable names your frontend code reads.
@@ -1108,12 +1257,6 @@ HTTP 200
 
 An intentional HTTP 307 or HTTP 308 redirect is also acceptable if your application normally redirects visitors.
 
-If the frontend fails, view the logs.
-
-```bash
-pm2 logs "$APP-frontend" --lines 30 --nostream
-```
-
 Only continue when the frontend works.
 
 ---
@@ -1132,6 +1275,8 @@ pm2 save
 exit
 ```
 
+Stay in the same Termius tab.
+
 ---
 
 ## STEP 58 — Create Frontend Nginx Configuration
@@ -1145,7 +1290,8 @@ You do not need to replace anything.
 cat > "/etc/nginx/conf.d/${SITE:?}.conf" <<EOF
 server {
     listen 80;
-    server_name $SITE www.$SITE;
+    server_name $SITE;
+    client_max_body_size 20m;
 
     location / {
         proxy_pass http://127.0.0.1:${NUM:?};
@@ -1155,6 +1301,10 @@ server {
         proxy_set_header X-Real-IP \$remote_addr;
         proxy_set_header X-Forwarded-For \$remote_addr;
         proxy_set_header X-Forwarded-Proto \$scheme;
+
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 90s;
     }
 }
 EOF
@@ -1192,10 +1342,10 @@ systemctl reload nginx
 
 ## STEP 61 — Install Frontend SSL Certificate
 
-Make sure both your main domain and www domain point to the VPS.
+Make sure your frontend domain points to the VPS.
 
 ```bash
-certbot --nginx --redirect -d "$SITE" -d "www.$SITE"
+certbot --nginx --redirect -d "$SITE"
 ```
 
 Wait for successful certificate installation.
@@ -1221,7 +1371,7 @@ echo "https://$SITE"
 Example:
 
 ```text
-https://shop.com
+https://example.com
 ```
 
 Open your website in a browser.
@@ -1236,23 +1386,7 @@ Test:
 
 ---
 
-## STEP 64 — Test Automatic Server Restart
-
-Complete this test during your first deployment, before accepting users.
-
-A reboot temporarily interrupts every project on your VPS.
-
-Make sure you have access to your VPS provider's recovery console.
-
-Run as root:
-
-```bash
-reboot
-```
-
-Wait for your VPS to restart.
-
-Reconnect using Termius as root.
+## STEP 64 — Confirm Both Applications Are Running
 
 ```bash
 sudo -iu deploy
@@ -1262,20 +1396,14 @@ sudo -iu deploy
 pm2 list
 ```
 
-Expected result:
+Expected example:
 
 ```text
 shop-backend     online
 shop-frontend    online
 ```
 
-Return to root.
-
-```bash
-exit
-```
-
-Open your website and backend again.
+After a planned VPS reboot, repeat this check and test both HTTPS addresses.
 
 ---
 
@@ -1285,16 +1413,13 @@ Your project is now available through:
 
 ```text
 Frontend:
-https://shop.com
-
-Frontend with WWW:
-https://www.shop.com
+https://example.com
 
 Backend:
-https://api.shop.com
+https://api.example.com
 ```
 
-Your VPS folder structure will look similar to:
+Your VPS folder structure:
 
 ```text
 /home/deploy/
@@ -1304,24 +1429,30 @@ Your VPS folder structure will look similar to:
 └── projects/
     └── shop/
         ├── backend/
-        ├── frontend/
-        ├── api-path
-        └── web-path
+        │   ├── .env
+        │   ├── package.json
+        │   └── node_modules/
+        └── frontend/
+            ├── .env.production
+            ├── package.json
+            └── node_modules/
 ```
 
-Your Nginx configurations will be stored in:
+Your Nginx configurations:
 
 ```text
 /etc/nginx/conf.d/
-├── api.shop.com.conf
-└── shop.com.conf
+├── api.example.com.conf
+└── example.com.conf
 ```
 
 ---
 
 # PART 4 — UPDATE BACKEND
 
-Whenever you push ordinary backend code changes to GitHub, open Termius and connect as root.
+Whenever you push ordinary backend code changes to GitHub, open a fresh Termius connection as root.
+
+If dependencies or Prisma schema changed, follow Part 6 before building.
 
 ### 1. Switch to Deploy User
 
@@ -1332,10 +1463,10 @@ sudo -iu deploy
 ### 2. Enter Backend Folder
 
 ```bash
-read -rp "Project name: " APP && cd "$(cat "$HOME/projects/$APP/api-path")"
+read -rp "Project name: " APP && cd "$HOME/projects/${APP:?}/backend"
 ```
 
-Type your project name, for example `shop`, and press Enter.
+Enter your existing project name.
 
 ### 3. Pull Latest Code
 
@@ -1359,13 +1490,15 @@ pm2 restart "$APP-backend"
 
 Test your API.
 
-If dependencies or Prisma schema changed, follow Part 6 before building.
-
 ---
 
 # PART 5 — UPDATE FRONTEND
 
-Whenever you push ordinary frontend code changes to GitHub, open Termius and connect as root.
+Whenever you push ordinary frontend code changes to GitHub, open a fresh Termius connection as root.
+
+If dependencies changed, follow Part 6 before building.
+
+A live Next.js build can temporarily cause page-loading errors. For a planned stop, follow Part 6.
 
 ### 1. Switch to Deploy User
 
@@ -1376,10 +1509,10 @@ sudo -iu deploy
 ### 2. Enter Frontend Folder
 
 ```bash
-read -rp "Project name: " APP && cd "$(cat "$HOME/projects/$APP/web-path")"
+read -rp "Project name: " APP && cd "$HOME/projects/${APP:?}/frontend"
 ```
 
-Type your project name, for example `shop`, and press Enter.
+Enter your existing project name.
 
 ### 3. Pull Latest Code
 
@@ -1403,8 +1536,6 @@ pm2 restart "$APP-frontend"
 
 Open your website and confirm your latest changes appear.
 
-A live Next.js build can temporarily cause page-loading errors. For a planned stop or dependency changes, follow Part 6 before building.
-
 ---
 
 # PART 6 — SPECIAL UPDATES
@@ -1426,8 +1557,6 @@ Only use the relevant section when necessary.
 ---
 
 ## 6.1 — Backend Dependencies Changed
-
-Use this when you installed, removed or updated npm packages.
 
 Complete Part 4 through the Git pull command.
 
@@ -1520,7 +1649,7 @@ sudo -iu deploy
 ```
 
 ```bash
-read -rp "Project name: " APP && cd "$(cat "$HOME/projects/$APP/api-path")"
+read -rp "Project name: " APP && cd "$HOME/projects/${APP:?}/backend"
 ```
 
 ```bash
@@ -1552,7 +1681,7 @@ sudo -iu deploy
 ```
 
 ```bash
-read -rp "Project name: " APP && cd "$(cat "$HOME/projects/$APP/web-path")"
+read -rp "Project name: " APP && cd "$HOME/projects/${APP:?}/frontend"
 ```
 
 ```bash
@@ -1589,7 +1718,248 @@ Do not change application ports through these steps because PM2 and Nginx also u
 
 ---
 
-# PART 7 — DEPLOY ANOTHER PROJECT
+# PART 7 — TROUBLESHOOTING AND RECOVERY
+
+---
+
+## 7.1 — Check Existing Projects
+
+Run as root:
+
+```bash
+ls -la /home/deploy/projects/
+```
+
+Run as deploy:
+
+```bash
+ls -la ~/projects/
+```
+
+---
+
+## 7.2 — Step 46 Says Backend Folder Missing
+
+Check your existing projects.
+
+```bash
+ls -la /home/deploy/projects/
+```
+
+Enter your existing project name again.
+
+```bash
+read -rp "Project name: " APP
+```
+
+Check its contents.
+
+```bash
+ls -la "/home/deploy/projects/$APP/"
+```
+
+You should see:
+
+```text
+backend
+```
+
+Repeat Step 46 after correcting the project name.
+
+---
+
+## 7.3 — Step 46 Says Frontend Folder Already Exists
+
+If you already cloned your frontend repository but have not started it:
+
+1. Complete Steps 43–45.
+2. Complete Step 47.
+3. Complete Step 48.
+4. Skip Step 49.
+5. Continue from Step 50.
+
+If your frontend is already running, use Part 5 to update it.
+
+Do not clone the same repository again.
+
+---
+
+## 7.4 — Step 46 Says Port Already in Use
+
+Run as root:
+
+```bash
+ss -ltnp "sport = :$NUM"
+```
+
+If another application is using the port, choose a different port.
+
+```bash
+read -rp "New frontend port: " NUM
+```
+
+Repeat Step 46.
+
+---
+
+## 7.5 — Nginx Configuration Already Exists
+
+Run as root:
+
+```bash
+ls -la /etc/nginx/conf.d/
+```
+
+Open the existing configuration.
+
+```bash
+nano "/etc/nginx/conf.d/${SITE:?}.conf"
+```
+
+Keep existing Certbot settings.
+
+If the configuration belongs to your application and points to the correct port, skip the Nginx creation step.
+
+If it belongs to another application, choose another hostname.
+
+Test the configuration.
+
+```bash
+nginx -t
+```
+
+Reload only after a successful test.
+
+```bash
+systemctl reload nginx
+```
+
+---
+
+## 7.6 — View All Running Applications
+
+Connect as root.
+
+```bash
+sudo -iu deploy
+```
+
+```bash
+pm2 list
+```
+
+---
+
+## 7.7 — View Backend Logs
+
+Run as deploy.
+
+```bash
+read -rp "Project name: " APP
+```
+
+```bash
+pm2 logs "$APP-backend" --lines 30 --nostream
+```
+
+---
+
+## 7.8 — View Frontend Logs
+
+Run as deploy.
+
+```bash
+read -rp "Project name: " APP
+```
+
+```bash
+pm2 logs "$APP-frontend" --lines 30 --nostream
+```
+
+---
+
+## 7.9 — Termius Disconnected During Backend Deployment
+
+Reconnect as root.
+
+Repeat Steps 18, 19 and 20 using your original project name, backend domain and backend port.
+
+Skip the new-project availability test when resuming an existing deployment.
+
+If you need to continue backend application work:
+
+```bash
+cd /home/deploy && sudo -Hu deploy env APP="$APP" NUM="$NUM" bash -i
+```
+
+```bash
+cd "$HOME/projects/${APP:?}/backend"
+```
+
+```bash
+pm2 list
+```
+
+Continue from your last unfinished step.
+
+Do not start an existing application twice.
+
+---
+
+## 7.10 — Termius Disconnected During Frontend Deployment
+
+Reconnect as root.
+
+Repeat Steps 43, 44 and 45 using your original project name, frontend domain and frontend port.
+
+Skip the initial availability test if you already created the frontend folder.
+
+```bash
+cd /home/deploy && sudo -Hu deploy env APP="$APP" NUM="$NUM" bash -i
+```
+
+```bash
+cd "$HOME/projects/${APP:?}/frontend"
+```
+
+```bash
+pm2 list
+```
+
+Continue from your last unfinished step.
+
+---
+
+## 7.11 — Git Pull or Build Failed
+
+If Git pull fails, stop before building.
+
+If npm run build fails, do not restart the application.
+
+Fix the error in your code, push the corrected version to GitHub and repeat the appropriate update section.
+
+- Backend — Part 4
+- Frontend — Part 5
+
+Reverting code does not restore database changes.
+
+---
+
+## 7.12 — Website Shows 502 Bad Gateway
+
+Check the running applications as deploy.
+
+```bash
+pm2 list
+```
+
+Check the affected application's logs using Part 7.7 or Part 7.8.
+
+Confirm that its running port matches the Nginx configuration.
+
+---
+
+# DEPLOY ANOTHER PROJECT
 
 You do not need to repeat Part 1.
 
@@ -1604,477 +1974,23 @@ Simply follow:
 1. Part 2 — Complete backend deployment.
 2. Part 3 — Complete frontend deployment.
 
-Use different project names, domains and ports.
+Use a new project name, different domains and unused ports.
+
+Use the same project name for that project's backend and frontend.
 
 Example:
 
-| Setting | Project 1 | Project 2 | Project 3 |
-|---|---|---|---|
-| Name | shop | food | travel |
-| Frontend | shop.com | food.com | travel.com |
-| Backend | api.shop.com | api.food.com | api.travel.com |
-| Frontend port | 3000 | 3001 | 3002 |
-| Backend port | 5000 | 5001 | 5002 |
-| Frontend PM2 | shop-frontend | food-frontend | travel-frontend |
-| Backend PM2 | shop-backend | food-backend | travel-backend |
-
-Your project folders will look similar to:
-
-```text
-/home/deploy/projects/
-├── shop/
-│   ├── backend/
-│   ├── frontend/
-│   ├── api-path
-│   └── web-path
-├── food/
-│   ├── backend/
-│   ├── frontend/
-│   ├── api-path
-│   └── web-path
-└── travel/
-    ├── backend/
-    ├── frontend/
-    ├── api-path
-    └── web-path
-```
-
-Your PM2 applications will look similar to:
-
-```text
-shop-backend       online
-shop-frontend      online
-food-backend       online
-food-frontend      online
-travel-backend     online
-travel-frontend    online
-```
+| Setting | Project 1 | Project 2 |
+|---|---|---|
+| Project name | shop | food |
+| Frontend | shop.com | food.com |
+| Backend | api.shop.com | api.food.com |
+| Frontend port | 3000 | 3001 |
+| Backend port | 5000 | 5001 |
+| Frontend PM2 | shop-frontend | food-frontend |
+| Backend PM2 | shop-backend | food-backend |
 
 The number of projects you can host depends on your VPS memory, CPU, storage and traffic.
-
----
-
-# PART 8 — USEFUL COMMANDS
-
-Use these commands whenever needed.
-
----
-
-## Switch to Deploy User
-
-```bash
-sudo -iu deploy
-```
-
----
-
-## View All Running Applications
-
-```bash
-pm2 list
-```
-
----
-
-## View Backend Logs
-
-```bash
-read -rp "Project name: " APP
-```
-
-```bash
-pm2 logs "$APP-backend" --lines 50
-```
-
-Press Ctrl + C to exit.
-
----
-
-## View Frontend Logs
-
-```bash
-read -rp "Project name: " APP
-```
-
-```bash
-pm2 logs "$APP-frontend" --lines 50
-```
-
-Press Ctrl + C to exit.
-
----
-
-## Restart Backend Only
-
-```bash
-read -rp "Project name: " APP
-```
-
-```bash
-pm2 restart "$APP-backend"
-```
-
----
-
-## Restart Frontend Only
-
-```bash
-read -rp "Project name: " APP
-```
-
-```bash
-pm2 restart "$APP-frontend"
-```
-
----
-
-## Stop Backend Only
-
-```bash
-read -rp "Project name: " APP
-```
-
-```bash
-pm2 stop "$APP-backend"
-```
-
----
-
-## Stop Frontend Only
-
-```bash
-read -rp "Project name: " APP
-```
-
-```bash
-pm2 stop "$APP-frontend"
-```
-
----
-
-## View Application CPU and Memory Usage
-
-```bash
-pm2 monit
-```
-
-Press Ctrl + C to exit.
-
----
-
-## Return to Root
-
-```bash
-exit
-```
-
----
-
-## View Available Memory
-
-```bash
-free -h
-```
-
----
-
-## View Available Disk Space
-
-```bash
-df -h
-```
-
----
-
-## Test Nginx Configuration
-
-```bash
-nginx -t
-```
-
----
-
-## Reload Nginx
-
-Only run after a successful configuration test.
-
-```bash
-systemctl reload nginx
-```
-
----
-
-## View SSL Certificates
-
-```bash
-certbot certificates
-```
-
----
-
-## Test SSL Renewal
-
-```bash
-certbot renew --dry-run
-```
-
----
-
-## View Firewall Rules
-
-```bash
-ufw status
-```
-
----
-
-# PART 9 — FIX FAILED UPDATES
-
-## Git Pull Failed
-
-Stop before building.
-
-Check the displayed Git error.
-
-Resolve any local file conflicts or GitHub authentication problems before continuing.
-
----
-
-## Backend Build Failed
-
-Do not restart the backend with a failed build.
-
-Fix the error in your code and push the corrected version to GitHub.
-
-Repeat Part 4.
-
-If dependencies changed, follow Part 6.1.
-
----
-
-## Frontend Build Failed
-
-Do not restart the frontend with a failed build.
-
-Fix the error in your code and push the corrected version to GitHub.
-
-Repeat Part 5.
-
-If dependencies changed, follow Part 6.2.
-
----
-
-## Backend Restarted but Is Not Working
-
-Run from your backend update session:
-
-```bash
-pm2 logs "$APP-backend" --lines 50
-```
-
-Press Ctrl + C to exit.
-
----
-
-## Frontend Restarted but Is Not Working
-
-Run from your frontend update session:
-
-```bash
-pm2 logs "$APP-frontend" --lines 50
-```
-
-Press Ctrl + C to exit.
-
----
-
-## Restore Previous Working Code
-
-1. Revert the faulty changes in GitHub.
-2. Push the corrected version to your deployment branch.
-3. Follow Part 4 for backend.
-4. Follow Part 5 for frontend.
-5. Follow Part 6 if dependencies changed.
-
-Reverting code does not restore database changes.
-
----
-
-## Website Shows 502 Bad Gateway
-
-Switch to deploy if currently connected as root.
-
-```bash
-sudo -iu deploy
-```
-
-Check applications.
-
-```bash
-pm2 list
-```
-
-If the affected application is stopped or errored, inspect its logs using Part 8.
-
-Confirm its configured port matches the Nginx configuration.
-
----
-
-# PART 10 — IF TERMIUS DISCONNECTS
-
-Your downloaded files remain on the VPS.
-
-Your running PM2 applications continue running.
-
-Temporary terminal variables such as APP, SITE and NUM are lost when the terminal disconnects.
-
----
-
-## 10.1 — Disconnected During Backend Deployment
-
-Reconnect as root.
-
-Repeat Steps 18, 19 and 20 using your original project name, backend domain and backend port.
-
-Skip the new-project availability test when resuming an existing deployment.
-
-```bash
-[[ "$APP" =~ ^[a-z]{2,24}$ && "$SITE" =~ ^[a-z0-9.-]+\.[a-z]+$ && "$NUM" =~ ^5[0-9]{3}$ ]] && echo "Ready $APP $SITE $NUM"
-```
-
-Confirm the displayed values are correct.
-
-If you need to continue backend application work:
-
-```bash
-cd /home/deploy && sudo -Hu deploy env APP="$APP" NUM="$NUM" bash -i
-```
-
-```bash
-cd "$(cat "$HOME/projects/$APP/api-path")"
-```
-
-If the folder location was never saved, repeat Step 25 instead.
-
-```bash
-pm2 list
-```
-
-Continue from your last unfinished step.
-
-Do not start an existing application twice.
-
----
-
-## 10.2 — Disconnected During Frontend Deployment
-
-Reconnect as root.
-
-Repeat Steps 43, 44 and 45 using your original project name, frontend domain and frontend port.
-
-Skip the new-project availability test when resuming an existing deployment.
-
-```bash
-[[ "$APP" =~ ^[a-z]{2,24}$ && "$SITE" =~ ^[a-z0-9.-]+\.[a-z]+$ && "$NUM" =~ ^3[0-9]{3}$ ]] && echo "Ready $APP $SITE $NUM"
-```
-
-Confirm the displayed values are correct.
-
-If you need to continue frontend application work:
-
-```bash
-cd /home/deploy && sudo -Hu deploy env APP="$APP" NUM="$NUM" bash -i
-```
-
-```bash
-cd "$(cat "$HOME/projects/$APP/web-path")"
-```
-
-If the folder location was never saved, repeat Step 50 instead.
-
-```bash
-pm2 list
-```
-
-Continue from your last unfinished step.
-
----
-
-## 10.3 — Disconnected During Nginx Configuration
-
-Reconnect as root.
-
-Restore your project name, hostname and port using the previous instructions.
-
-If the Nginx file already exists, open it.
-
-```bash
-nano "/etc/nginx/conf.d/$SITE.conf"
-```
-
-Keep any existing Certbot changes.
-
-Correct configuration errors and save.
-
-```bash
-nginx -t
-```
-
-Only after a successful test:
-
-```bash
-systemctl reload nginx
-```
-
-Continue from your unfinished SSL installation or testing step.
-
----
-
-## 10.4 — Disconnected During Backend Update
-
-Reconnect as root.
-
-Repeat the first two commands from Part 4.
-
-```bash
-pm2 list
-```
-
-Wait for any previous build to finish.
-
-If you are unsure whether the build succeeded, build again before restarting.
-
-```bash
-npm run build
-```
-
-```bash
-pm2 restart "$APP-backend"
-```
-
----
-
-## 10.5 — Disconnected During Frontend Update
-
-Reconnect as root.
-
-Repeat the first two commands from Part 5.
-
-```bash
-pm2 list
-```
-
-Wait for any previous build to finish.
-
-If you are unsure whether the build succeeded, build again before restarting.
-
-```bash
-npm run build
-```
-
-```bash
-pm2 restart "$APP-frontend"
-```
 
 ---
 
@@ -2084,28 +2000,27 @@ pm2 restart "$APP-frontend"
 2. Run Nginx, firewall and Certbot commands as root.
 3. Never upload .env files containing secrets to GitHub.
 4. Never share your private SSH key.
-5. Never reuse an application port across running projects.
+5. Never reuse application ports across running projects.
 6. Never expose MongoDB or application ports publicly.
 7. Never run Prisma database reset commands on production.
-8. Never overwrite an existing Nginx configuration blindly.
+8. Never overwrite existing Nginx configurations blindly.
 9. Never use pm2 restart all when updating one application.
 10. Always run pm2 save after adding a new application.
 11. Always stop when a command fails.
 12. Keep database backups enabled where available.
 13. Always rebuild Next.js after changing public environment variables.
 14. Always complete backend deployment before frontend deployment.
-15. Keep your project names, domains and ports recorded.
-16. Make code changes through GitHub and keep the VPS working tree clean.
+15. Always use the same project name for both applications.
+16. Keep backend and frontend inside the same project folder.
+17. Make code changes through GitHub and keep the VPS working tree clean.
 
 ---
 
 # QUICK UPDATE CHEAT SHEET
 
-For projects where package.json is directly inside the repository, you can also use these simple commands.
-
 Replace `shop` with your actual project name.
 
-## Backend
+## Backend Update
 
 ```bash
 sudo -iu deploy
@@ -2127,7 +2042,7 @@ npm run build
 pm2 restart shop-backend
 ```
 
-## Frontend
+## Frontend Update
 
 ```bash
 sudo -iu deploy
@@ -2149,7 +2064,7 @@ npm run build
 pm2 restart shop-frontend
 ```
 
-If your application is inside a nested repository folder, use Parts 4 and 5 instead.
+Use Part 6 whenever dependencies, Prisma schema or environment variables change.
 
 ---
 
