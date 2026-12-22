@@ -1,211 +1,335 @@
-# 🚀 Complete Production VPS Deployment Guide
+# 🚀 Ultimate Production VPS Deployment Guide Using Termius
 
-> Ubuntu Server 24.04 LTS · Node.js · Express.js · TypeScript · Prisma · MongoDB · Redis · BullMQ · PM2 · Nginx · HTTPS
+> Ubuntu Server 24.04 LTS | Termius | Node.js | Express.js | TypeScript | Prisma | MongoDB | Redis | BullMQ | PM2 | Nginx | SSL
 
-A complete, sequential guide for deploying a production Node.js backend application on a fresh Ubuntu VPS, from purchasing the server to maintaining a live application.
+A complete, beginner-friendly, step-by-step production deployment guide using **Termius as the only SSH terminal and server management application**.
 
-Designed for beginners who want to follow instructions one step at a time.
-
----
-
-# Table of Contents
-
-## Part 1 — First-Time Server Setup
-
-- [ ] Step 01 — Prerequisites and configuration
-- [ ] Step 02 — Generate an SSH key
-- [ ] Step 03 — Purchase and configure the VPS
-- [ ] Step 04 — Configure domain and DNS
-- [ ] Step 05 — Connect to the server
-- [ ] Step 06 — Update Ubuntu and install essential packages
-- [ ] Step 07 — Create a non-root deployment user
-- [ ] Step 08 — Configure the firewall
-- [ ] Step 09 — Secure SSH access
-- [ ] Step 10 — Configure Fail2Ban
-- [ ] Step 11 — Configure automatic security updates
-- [ ] Step 12 — Configure swap memory
-- [ ] Step 13 — Install Node.js using NVM
-- [ ] Step 14 — Install PM2
-- [ ] Step 15 — Configure GitHub SSH access
-
-## Part 2 — Database and Application Setup
-
-- [ ] Step 16 — Install MongoDB or configure MongoDB Atlas
-- [ ] Step 17 — Install Redis
-- [ ] Step 18 — Clone the GitHub repository
-- [ ] Step 19 — Inspect the application
-- [ ] Step 20 — Configure environment variables
-- [ ] Step 21 — Install dependencies
-- [ ] Step 22 — Configure Prisma
-- [ ] Step 23 — Build the application
-- [ ] Step 24 — Start the application with PM2
-- [ ] Step 25 — Configure background workers
-- [ ] Step 26 — Configure PM2 automatic startup
-- [ ] Step 27 — Configure log rotation
-
-## Part 3 — Domain and HTTPS
-
-- [ ] Step 28 — Install Nginx
-- [ ] Step 29 — Configure Nginx reverse proxy
-- [ ] Step 30 — Install SSL certificates
-- [ ] Step 31 — Verify automatic SSL renewal
-
-## Part 4 — Production Readiness
-
-- [ ] Step 32 — Configure database backups
-- [ ] Step 33 — Test database restoration
-- [ ] Step 34 — Configure off-server backups
-- [ ] Step 35 — Perform a complete reboot test
-- [ ] Step 36 — Complete final production verification
-
-## Part 5 — Future Maintenance
-
-- Step 37 — Deploy new application updates
-- Step 38 — Roll back a failed deployment
-- Step 39 — Update environment variables
-- Step 40 — Maintain the server
-- Step 41 — Useful commands
-- Step 42 — Troubleshooting
-- Step 43 — Production security checklist
-- Step 44 — Official documentation
+This guide covers everything from preparing a completely fresh VPS to deploying, securing, monitoring, updating and maintaining a production application.
 
 ---
 
-# READ THIS BEFORE STARTING
+# 📑 Table of Contents
 
-## Important rules
+## Phase 1 — Preparation
+
+- [ ] Step 01 — Understand the deployment architecture
+- [ ] Step 02 — Prepare required accounts and information
+- [ ] Step 03 — Prepare your Node.js application
+- [ ] Step 04 — Install and configure Termius
+- [ ] Step 05 — Generate an SSH key using Termius
+- [ ] Step 06 — Purchase and configure the VPS
+- [ ] Step 07 — Configure domain and DNS
+- [ ] Step 08 — Connect to the VPS using Termius
+
+## Phase 2 — Server Configuration and Security
+
+- [ ] Step 09 — Verify the server
+- [ ] Step 10 — Update Ubuntu
+- [ ] Step 11 — Install essential packages
+- [ ] Step 12 — Configure timezone
+- [ ] Step 13 — Create a non-root deployment user
+- [ ] Step 14 — Configure SSH access for the deployment user
+- [ ] Step 15 — Create a deployment Host in Termius
+- [ ] Step 16 — Configure the firewall
+- [ ] Step 17 — Harden SSH security
+- [ ] Step 18 — Configure Fail2Ban
+- [ ] Step 19 — Configure automatic security updates
+- [ ] Step 20 — Configure swap memory
+
+## Phase 3 — Runtime and GitHub
+
+- [ ] Step 21 — Install NVM
+- [ ] Step 22 — Install Node.js
+- [ ] Step 23 — Install PM2
+- [ ] Step 24 — Configure GitHub deployment keys
+- [ ] Step 25 — Verify GitHub access
+
+## Phase 4 — Database and Redis
+
+- [ ] Step 26 — Choose MongoDB hosting
+- [ ] Step 27 — Configure MongoDB Atlas
+- [ ] Step 28 — Install self-hosted MongoDB
+- [ ] Step 29 — Configure MongoDB security
+- [ ] Step 30 — Configure MongoDB replica set
+- [ ] Step 31 — Create MongoDB users
+- [ ] Step 32 — Verify MongoDB connectivity
+- [ ] Step 33 — Install and configure Redis
+
+## Phase 5 — Application Deployment
+
+- [ ] Step 34 — Create the application directory structure
+- [ ] Step 35 — Clone the GitHub repository
+- [ ] Step 36 — Inspect application requirements
+- [ ] Step 37 — Configure production environment variables
+- [ ] Step 38 — Prepare the first application release
+- [ ] Step 39 — Install project dependencies
+- [ ] Step 40 — Configure Prisma
+- [ ] Step 41 — Build the application
+- [ ] Step 42 — Start the application with PM2
+- [ ] Step 43 — Verify the application
+- [ ] Step 44 — Configure BullMQ background workers
+- [ ] Step 45 — Configure PM2 automatic startup
+- [ ] Step 46 — Configure PM2 log rotation
+
+## Phase 6 — Domain, Nginx and HTTPS
+
+- [ ] Step 47 — Install Nginx
+- [ ] Step 48 — Verify DNS propagation
+- [ ] Step 49 — Configure Nginx reverse proxy
+- [ ] Step 50 — Test HTTP access
+- [ ] Step 51 — Install SSL certificates
+- [ ] Step 52 — Enable the complete HTTPS API
+- [ ] Step 53 — Verify automatic SSL renewal
+
+## Phase 7 — Backup and Production Verification
+
+- [ ] Step 54 — Test application functionality
+- [ ] Step 55 — Configure database backups
+- [ ] Step 56 — Test database restoration
+- [ ] Step 57 — Download backups using Termius SFTP
+- [ ] Step 58 — Configure off-server backups
+- [ ] Step 59 — Configure monitoring
+- [ ] Step 60 — Perform a full server reboot test
+- [ ] Step 61 — Complete the production checklist
+
+## Phase 8 — Future Maintenance
+
+- Step 62 — Deploy future GitHub updates
+- Step 63 — Roll back a failed deployment
+- Step 64 — Update environment variables
+- Step 65 — Manage files using Termius SFTP
+- Step 66 — Create reusable Termius Snippets
+- Step 67 — Maintain the server
+- Step 68 — Useful commands
+- Step 69 — Troubleshooting
+- Step 70 — Production security checklist
+- Step 71 — Official documentation
+
+---
+
+# ⚠️ READ THIS BEFORE STARTING
+
+## Who is this guide for?
+
+This guide is designed for someone who:
+
+- Has purchased or plans to purchase a VPS.
+- Wants to use Termius for deployment.
+- Does not want to use Windows CMD.
+- Does not want to use PowerShell.
+- Does not want to use Git Bash.
+- Does not want to use a separate SSH client.
+- Wants to deploy a Node.js backend application from GitHub.
+- Wants to follow instructions sequentially.
+
+You will execute all normal server deployment commands inside Termius.
+
+You will still need access to your VPS provider, GitHub, DNS provider and optional MongoDB Atlas dashboards for account-level configuration.
+
+## Mandatory rules
 
 > [!CAUTION]
-> Follow Steps 01–36 in order for your first deployment.
+> Follow Steps 01–61 in order during your first deployment.
 >
-> Stop immediately if a command produces an unexpected error.
+> Stop if a command produces an unexpected error.
 >
-> Never continue simply because the next command is available.
+> Never execute the entire README as a single script.
+>
+> Never continue a deployment after a failed security, database or build operation.
 
-1. Run one command block at a time.
-2. Read the expected result before continuing.
-3. Never paste this entire README into a terminal.
-4. Never share passwords, private SSH keys or production environment variables.
-5. Never commit production secrets to GitHub.
-6. Never close your working SSH connection until a replacement connection has been verified.
-7. Never expose MongoDB or Redis directly to the internet.
-8. Never apply database schema changes without understanding their impact.
-9. Skip explicitly marked optional sections when your project does not require them.
-10. Keep your VPS provider's recovery console accessible.
+1. Copy one command block at a time.
+2. Wait for each command to finish.
+3. Read the checkpoint before continuing.
+4. Replace every placeholder with your actual information.
+5. Never paste configuration file contents directly into the shell unless instructed.
+6. Never share private SSH keys.
+7. Never commit production credentials to GitHub.
+8. Never close your working SSH session before verifying another login.
+9. Never expose MongoDB or Redis directly to the internet.
+10. Never run destructive database commands without a verified backup.
+11. Skip optional sections when they do not apply.
+12. Keep the VPS provider's recovery console accessible.
 
-## Where to run commands
+---
 
-Every section identifies where its commands must be executed.
+# 📌 Understand the instruction labels
 
 | Label | Meaning |
 |---|---|
-| 💻 LOCAL | Your personal computer |
-| 🖥️ ROOT | VPS logged in as root |
-| 🚀 VPS | VPS logged in as deploy |
-| 🍃 MONGOSH | Inside the MongoDB shell |
-| 📝 FILE | Content to paste inside a file editor |
-| 🌐 DASHBOARD | A website or service dashboard |
-| ✅ CHECKPOINT | Verify before continuing |
-| ⚠️ OPTIONAL | Complete only if applicable |
-
-This guide assumes your local terminal supports Bash.
-
-- Windows users can use WSL.
-- macOS users can use Terminal.
-- Linux users can use their default terminal.
-
-## How to use Nano
-
-Whenever you see a command beginning with `nano`, it opens a text editor.
-
-| Action | Keyboard shortcut |
-|---|---|
-| Save | Ctrl + O |
-| Confirm filename | Enter |
-| Exit | Ctrl + X |
-| Search | Ctrl + W |
-| Cut current line | Ctrl + K |
-| Paste cut line | Ctrl + U |
-
-Whenever you finish editing a file:
-
-1. Press `Ctrl + O`.
-2. Press `Enter`.
-3. Press `Ctrl + X`.
-
-When entering passwords in Linux, nothing may appear on the screen while typing. This is normal.
+| 📱 TERMIUS | Perform an action inside the Termius app |
+| 🔴 ROOT | Run the command inside the initial administrator SSH session |
+| 🟢 DEPLOY | Run the command inside the deployment user's SSH session |
+| 🍃 MONGOSH | Run the command inside MongoDB shell |
+| 📝 FILE | Paste the content inside the specified file |
+| 🌐 DASHBOARD | Perform an action using a service dashboard |
+| 🌍 BROWSER | Verify a URL from an independent browser or device |
+| ✅ CHECKPOINT | Verify the result before continuing |
+| ⚠️ OPTIONAL | Complete only if required |
+| ❌ RECOVERY | Use only when something has failed |
 
 ---
 
-# Deployment Architecture
+# 📌 How to use Termius during deployment
+
+You will create two saved Hosts and occasionally open a third SSH session for testing.
+
+| Session | Termius Host | Username | Purpose |
+|---|---|---|---|
+| A | VPS Setup | root or ubuntu | Initial server configuration |
+| B | VPS Deploy | deploy | Regular deployment and maintenance |
+| C | VPS Deploy | deploy | Independent SSH login testing |
+
+After initial server security configuration, you will normally use only:
 
 ```text
-                       INTERNET
-                           │
-                           ▼
-                    Domain / DNS
-                           │
-                           ▼
-                 HTTPS — Port 443
-                           │
-                           ▼
-                        NGINX
-                    Reverse Proxy
-                           │
-                           ▼
-                  127.0.0.1:5000
-                           │
-                           ▼
-                      PM2 Process
-                           │
-                           ▼
-                 Express + TypeScript
-                           │
-               ┌───────────┴───────────┐
-               │                       │
-               ▼                       ▼
-          Prisma ORM                 Redis
-               │                       │
-               ▼                       ▼
-            MongoDB               BullMQ Worker
+VPS Deploy
 ```
 
-## Port configuration
+## Termius keyboard shortcuts
 
-| Port | Service | Public access |
+| Action | Shortcut |
+|---|---|
+| Cancel running command | Ctrl + C |
+| Clear terminal | Ctrl + L |
+| Exit SSH session | exit |
+| Exit MongoDB shell | exit |
+| Exit live logs | Ctrl + C |
+| Save Nano file | Ctrl + O |
+| Confirm filename | Enter |
+| Exit Nano | Ctrl + X |
+| Search inside Nano | Ctrl + W |
+| Cut current line in Nano | Ctrl + K |
+
+On mobile devices, use the Termius keyboard toolbar to access Ctrl, Esc, Tab and arrow keys.
+
+For example, to save a file in Nano:
+
+1. Tap `Ctrl`.
+2. Tap `O`.
+3. Press Enter.
+4. Tap `Ctrl`.
+5. Tap `X`.
+
+When Linux requests a password, the terminal may show no characters while typing.
+
+This is normal.
+
+## Copying multiline commands
+
+Some commands in this guide contain:
+
+```text
+<<'EOF'
+```
+
+When copying these commands, copy the entire block, including the final `EOF` line.
+
+Do not manually remove quotation marks, backslashes or indentation.
+
+If Termius displays a multiline paste confirmation, review the content before accepting.
+
+Avoid storing passwords, database connection strings or private keys in Termius Snippets.
+
+---
+
+# PHASE 1 — PREPARATION
+
+---
+
+# Step 01 — Understand the deployment architecture
+
+Your deployment will follow this architecture:
+
+```text
+                         INTERNET
+                             │
+                             ▼
+                       Domain / DNS
+                             │
+                             ▼
+                     HTTPS — Port 443
+                             │
+                             ▼
+                           NGINX
+                       Reverse Proxy
+                             │
+                             ▼
+                     127.0.0.1:5000
+                             │
+                             ▼
+                            PM2
+                             │
+                             ▼
+                  Node.js + Express.js
+                             │
+                  TypeScript Application
+                             │
+              ┌──────────────┴──────────────┐
+              │                             │
+              ▼                             ▼
+          Prisma ORM                      Redis
+              │                             │
+              ▼                             ▼
+           MongoDB                    BullMQ Workers
+```
+
+## Technologies used
+
+| Technology | Purpose |
+|---|---|
+| Termius | SSH connection and server management |
+| Ubuntu 24.04 LTS | Server operating system |
+| NVM | Node.js version management |
+| Node.js | Application runtime |
+| Express.js | Backend API |
+| TypeScript | Application development |
+| Prisma | Database ORM |
+| MongoDB | Application database |
+| Redis | Caching and message queues |
+| BullMQ | Background jobs |
+| PM2 | Application process management |
+| Nginx | Reverse proxy |
+| Certbot | SSL certificate management |
+| UFW | Firewall |
+| Fail2Ban | Repeated failed login protection |
+| GitHub | Source code management |
+| SFTP | Secure file transfer |
+
+## Server port configuration
+
+| Port | Service | Publicly accessible |
 |---|---|---|
-| 22 | SSH | Restricted to administrator IP where possible |
+| 22 | SSH | Administrator access |
 | 80 | HTTP | Yes |
 | 443 | HTTPS | Yes |
-| 5000 | Express API | No |
+| 5000 | Node.js API | No |
 | 27017 | MongoDB | No |
 | 6379 | Redis | No |
 | 3000 | Optional frontend | No |
 
----
-
-# PART 1 — FIRST-TIME SERVER SETUP
+Nginx will be the public application entry point.
 
 ---
 
-# Step 01 — Prerequisites and configuration
+# Step 02 — Prepare required accounts and information
 
-## 1.1 Required accounts
+## 2.1 Required accounts
 
 Make sure you have:
 
-- [ ] A VPS provider account
-- [ ] A GitHub account
-- [ ] Access to your GitHub repository
-- [ ] Permission to create GitHub deploy keys
-- [ ] A registered domain name
-- [ ] Access to DNS management
-- [ ] A password manager
-- [ ] Access to the VPS recovery console
+- [ ] VPS provider account
+- [ ] GitHub account
+- [ ] GitHub repository access
+- [ ] Permission to create deploy keys
+- [ ] Registered domain
+- [ ] DNS management access
+- [ ] Termius app
+- [ ] Password manager
+- [ ] VPS recovery console access
 
-## 1.2 Recommended VPS specifications
+## 2.2 Recommended VPS specifications
 
-For a small production backend:
+For a small or medium backend application:
 
 | Resource | Recommended starting point |
 |---|---|
@@ -215,71 +339,46 @@ For a small production backend:
 | RAM | 4 GB |
 | Storage | 50 GB SSD or NVMe |
 | Public IPv4 | Required |
-| Managed backups | Recommended |
+| Provider backups | Recommended |
 
-If MongoDB, Redis, application builds and background workers all run on the same VPS, consider 8 GB RAM or more.
+For MongoDB, Redis, API processes, background workers and application builds running on the same server, consider 8 GB RAM or more.
 
-Actual requirements depend on traffic and workload.
+Actual requirements depend on your workload.
 
-## 1.3 Application requirements
+## 2.3 Replace the following placeholders
 
-Your application should already:
+Before deploying, prepare a private copy of this README.
 
-- Run successfully in development.
-- Have a committed `package.json`.
-- Have exactly one supported lockfile.
-- Support Node.js 22.
-- Have a production build script.
-- Use environment variables.
-- Have a working Prisma MongoDB schema.
-- Use a Prisma version supporting MongoDB.
-- Have a compiled JavaScript entry point.
-- Expose a health-check endpoint.
+Replace the following placeholders throughout the guide, or substitute them carefully before pasting each command into Termius.
 
-This guide assumes a single backend project at the repository root.
+| Placeholder | Example | Description |
+|---|---|---|
+| `VPS_IPV4` | `203.0.113.10` | Your actual VPS public IPv4 |
+| `API_HOSTNAME` | `api.example.com` | Your backend domain |
+| `REPO_SLUG` | `username/my-backend` | GitHub owner and repository |
+| `DEPLOY_BRANCH` | `main` | Production branch |
+| `ENTRY_FILE` | `dist/server.js` | Compiled application entry file |
+| `HEALTH_ROUTE` | `health` | Public health route |
+| `CERT_EMAIL` | `admin@example.com` | SSL registration email |
 
-It assumes a fresh VPS and a new, empty application database.
+Important:
 
-Existing production servers and databases require a separate migration plan.
+- Do not include `https://` in `API_HOSTNAME`.
+- Do not include `.git` in `REPO_SLUG`.
+- Do not include a leading slash in `HEALTH_ROUTE`.
+- Do not use spaces or shell operators in replacement values.
+- Do not put passwords in this README.
 
-## 1.4 Replace these placeholders
+## 2.4 Fixed values used in this guide
 
-Create a private working copy of this README.
-
-Use your editor's **Find and Replace All** feature.
-
-Replace the following placeholders throughout the document.
-
-| Placeholder | Example replacement |
-|---|---|
-| `VPS_IPV4` | `203.0.113.10` |
-| `API_HOSTNAME` | `api.example.com` |
-| `REPO_SLUG` | `username/my-backend` |
-| `DEPLOY_BRANCH` | `main` |
-| `ENTRY_FILE` | `dist/server.js` |
-| `HEALTH_ROUTE` | `health` |
-| `CERT_EMAIL` | `admin@example.com` |
-
-Use your actual values.
-
-Do not include `https://` in `API_HOSTNAME`.
-
-Do not include `.git` in `REPO_SLUG`.
-
-Do not include a leading slash in `HEALTH_ROUTE`.
-
-Use simple values without spaces, shell operators or quotation marks.
-
-## 1.5 Fixed values used throughout this guide
-
-Keep these values unchanged unless you understand every location where they are used.
+For simplicity, keep the following values unchanged.
 
 | Configuration | Value |
 |---|---|
-| Deployment user | `deploy` |
+| Deployment username | `deploy` |
 | Application name | `my-api` |
-| Application directory | `/home/deploy/app` |
 | Application port | `5000` |
+| Application directory | `/home/deploy/app` |
 | MongoDB database | `my_database` |
 | MongoDB replica set | `rs0` |
 | MongoDB administrator | `siteAdmin` |
@@ -288,13 +387,73 @@ Keep these values unchanged unless you understand every location where they are 
 | Redis port | `6379` |
 | SSH port | `22` |
 
-## 1.6 Prepare your application
+## 2.5 Credentials you will create
 
-Your application should listen only on localhost.
+Save these in your password manager during deployment.
 
-Example Express configuration:
+- [ ] Termius SSH key passphrase
+- [ ] VPS initial administrator credentials
+- [ ] Linux deploy user password
+- [ ] MongoDB administrator password
+- [ ] MongoDB application password
+- [ ] MongoDB backup password
+- [ ] JWT access token secret
+- [ ] JWT refresh token secret
+- [ ] Other application secrets
 
-📝 APPLICATION SOURCE CODE
+Use unique passwords for each purpose.
+
+---
+
+# Step 03 — Prepare your Node.js application
+
+Before deploying, confirm your application has been tested and pushed to GitHub.
+
+This guide assumes:
+
+- A single backend project at the repository root.
+- Node.js 22 compatibility.
+- Express.js and TypeScript.
+- A production build script.
+- A compiled JavaScript entry point.
+- Prisma configured for MongoDB.
+- One committed package manager lockfile.
+- A fresh application database.
+- A production entry point that can run directly with Node.js.
+
+## 3.1 Verify package.json
+
+Example:
+
+```json
+{
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node ENTRY_FILE"
+  }
+}
+```
+
+Your application may use a different build command or compiled entry point.
+
+Possible entry paths:
+
+```text
+dist/server.js
+dist/index.js
+dist/app.js
+dist/src/server.js
+build/server.js
+```
+
+Confirm the actual entry point before continuing.
+
+## 3.2 Configure the Express application
+
+Your Express application should read its port from environment variables.
+
+Example:
 
 ```typescript
 import express from "express";
@@ -319,158 +478,262 @@ app.listen(PORT, "127.0.0.1", () => {
 });
 ```
 
-Adapt your existing application.
+Adapt the existing application.
 
 Do not add a second `app.listen()` if one already exists.
 
-Place the public health route before authentication middleware and catch-all routes.
+Place the health endpoint before authentication middleware and catch-all routes.
 
-If your project requires modifications, make them locally, test them and push them to your deployment branch before continuing.
+The health endpoint should not expose sensitive server information.
 
-## 1.7 Verify package.json
+## 3.3 Configure Prisma
 
-Example:
+A conventional Prisma MongoDB datasource resembles:
 
-```json
-{
-  "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "build": "tsc",
-    "start": "node ENTRY_FILE"
-  }
+```prisma
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
 }
 ```
 
-Your actual compiled entry point may be:
+Use the configuration format required by your installed Prisma version.
 
-```text
-dist/server.js
-dist/index.js
-dist/app.js
-dist/src/server.js
-build/server.js
+Confirm the locked Prisma and Prisma Client versions support MongoDB.
+
+Do not automatically upgrade Prisma to the newest major version during deployment.
+
+## 3.4 Verify .gitignore
+
+Your repository should exclude production secrets and generated files.
+
+Example:
+
+```gitignore
+node_modules/
+dist/
+.env
+.env.local
+.env.production
+*.log
 ```
 
-Verify your actual production entry point.
+An example environment file containing no real secrets may be committed.
 
-This guide assumes it can be started directly using Node.js.
+```text
+.env.example
+```
+
+## 3.5 Verify package manager
+
+Your repository should contain one intended lockfile.
+
+| Lockfile | Package manager |
+|---|---|
+| package-lock.json | npm |
+| pnpm-lock.yaml | pnpm |
+| yarn.lock | Yarn |
+
+For pnpm or Yarn, pin the intended package manager version in `package.json`.
 
 ### ✅ CHECKPOINT
 
-- [ ] All placeholders have been replaced.
-- [ ] The repository is ready.
-- [ ] The production build works.
-- [ ] The application supports Node.js 22.
-- [ ] The production entry point is known.
-- [ ] The health endpoint is available.
-- [ ] You know whether your project uses Redis and BullMQ.
-- [ ] You have chosen local MongoDB or MongoDB Atlas.
+- [ ] Application works.
+- [ ] Production build works.
+- [ ] Correct entry point is known.
+- [ ] Health endpoint exists.
+- [ ] Required environment variables are known.
+- [ ] Production secrets are excluded from Git.
+- [ ] Latest code is pushed to GitHub.
 
 ---
 
-# Step 02 — Generate an SSH key
+# Step 04 — Install and configure Termius
 
-💻 LOCAL
+📱 TERMIUS
 
-## 2.1 Check existing SSH keys
+Download Termius from:
 
-```bash
-ls -la ~/.ssh
+https://termius.com/
+
+Termius is available for:
+
+- Windows
+- macOS
+- Linux
+- Android
+- iOS
+
+Install and open the application.
+
+Sign in or create an account if required by your selected features.
+
+## 4.1 Understand the Termius interface
+
+| Feature | Purpose |
+|---|---|
+| Hosts | Saved VPS connections |
+| Keychain | SSH keys and identities |
+| Terminal | Execute commands on the VPS |
+| SFTP | Upload and download files |
+| Snippets | Reusable commands |
+| Port Forwarding | Optional SSH tunnels |
+| Known Hosts | Previously accepted server identities |
+
+Menu labels may vary between desktop, mobile and Termius versions.
+
+## 4.2 Secure Termius
+
+Recommended:
+
+- Enable account multi-factor authentication if available.
+- Enable device authentication or application lock.
+- Use a private vault for personal production credentials.
+- Keep your account recovery information secure.
+- Avoid sharing production keys with unrelated users.
+- Avoid recording sessions containing secrets.
+- Disable automatic command execution on paste if your version provides that option.
+
+### ✅ CHECKPOINT
+
+Termius is installed and ready.
+
+---
+
+# Step 05 — Generate an SSH key using Termius
+
+📱 TERMIUS
+
+You will generate the SSH key directly inside Termius.
+
+No local terminal is required.
+
+## 5.1 Open Keychain
+
+Navigate to:
+
+```text
+Termius
+→ Keychain
+→ Keys
+→ New Key or +
+→ Generate Key
 ```
 
-If the directory does not exist, create it:
+Depending on your version, the menu may simply be called `Keychain` or `Keys`.
 
-```bash
-mkdir -p ~/.ssh
-chmod 700 ~/.ssh
+## 5.2 Generate the key
+
+Configure:
+
+```text
+Label: VPS Production
+
+Type: ED25519
+
+Passphrase: Your strong private passphrase
 ```
 
-Check whether the deployment key already exists:
-
-```bash
-ls -l ~/.ssh/vps_prod*
-```
-
-A missing file message is expected if this is your first deployment.
-
-If the key already exists, do not overwrite it.
-
-## 2.2 Generate a new SSH key
-
-```bash
-ssh-keygen -t ed25519 -f ~/.ssh/vps_prod -C "production-vps"
-```
-
-Enter a strong passphrase when prompted.
+Generate and save the key.
 
 Save the passphrase in your password manager.
 
-This creates:
+Keep a secure recovery method for the key.
+
+## 5.3 Copy the public key
+
+Open:
 
 ```text
-~/.ssh/vps_prod
-~/.ssh/vps_prod.pub
+Keychain
+→ VPS Production
+→ Copy Public Key
 ```
 
-| File | Purpose |
-|---|---|
-| `vps_prod` | Private key. Keep secret. |
-| `vps_prod.pub` | Public key. Add to the VPS. |
-
-## 2.3 Display your public key
-
-```bash
-cat ~/.ssh/vps_prod.pub
-```
-
-Copy the complete line beginning with:
+On some versions, use:
 
 ```text
-ssh-ed25519
+Share
+→ Public Key
 ```
+
+The copied public key should resemble:
+
+```text
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... production
+```
+
+It must be one complete line.
+
+> [!CAUTION]
+> Never share the private key.
+>
+> If the copied text begins with `-----BEGIN OPENSSH PRIVATE KEY-----`, you selected the wrong option.
+>
+> Clear the clipboard and copy the public key instead.
+
+## 5.4 Understand the two SSH keys used in this guide
+
+| Key | Stored in | Purpose |
+|---|---|---|
+| VPS Production | Termius Keychain | Connect your device to the VPS |
+| github_api | VPS | Allow the VPS to clone GitHub repositories |
+
+You will create the second key later.
 
 ### ✅ CHECKPOINT
 
-You have your public SSH key ready.
-
-Never upload or share the private key.
+- [ ] Termius SSH key is generated.
+- [ ] Private key remains protected.
+- [ ] Public key is ready.
+- [ ] Passphrase is securely saved.
 
 ---
 
-# Step 03 — Purchase and configure the VPS
+# Step 06 — Purchase and configure the VPS
 
 🌐 VPS PROVIDER DASHBOARD
 
 Create a new VPS.
 
-Select:
+Choose:
 
 ```text
 Operating System: Ubuntu Server 24.04 LTS
+
 Architecture: x86_64
+
 CPU: 2 vCPU or higher
+
 RAM: 4 GB or higher
+
 Storage: 50 GB or higher
+
 Public IPv4: Enabled
 ```
 
-Add the public SSH key generated in Step 02.
+## 6.1 Add your Termius public key
 
-Enable provider backups if available.
+During server creation, look for:
 
-Wait until the VPS is running.
+```text
+SSH Keys
+Add SSH Key
+Authentication
+Public Key
+```
 
-Save the following information in your password manager:
+Paste the public key copied from Termius.
 
-- Public IP address
-- Provider account details
-- Recovery console access
-- Initial login username
-- Emergency recovery credentials
+Do not paste the private key.
 
-## 3.1 Configure the provider firewall
+If your provider supplies only an initial root password, you can use that password for your first Termius connection.
 
-If your provider offers a network firewall, allow:
+You will configure key-based access before disabling password login.
+
+## 6.2 Configure the provider firewall
+
+Allow the following incoming connections:
 
 | Protocol | Port | Source |
 |---|---|---|
@@ -478,41 +741,76 @@ If your provider offers a network firewall, allow:
 | TCP | 80 | Anywhere |
 | TCP | 443 | Anywhere |
 
-Keep application, MongoDB and Redis ports closed.
+Keep these ports closed publicly:
 
-Allow required outbound connections for software updates, DNS, GitHub, time synchronization and external services.
+```text
+5000
+27017
+6379
+3000
+```
 
-## 3.2 Verify recovery console access
+If you regularly use Termius through changing mobile networks, make sure you can update the administrative IP restriction through your VPS provider.
+
+Allow required outbound connections for DNS, package installation, GitHub, time synchronization and external services.
+
+## 6.3 Enable provider backups
+
+Enable automatic provider backups if available and appropriate for your budget.
+
+Provider snapshots supplement your database backup strategy.
+
+## 6.4 Record the VPS information
+
+Save:
+
+```text
+Public IP:
+Initial Username:
+Initial Password if provided:
+Recovery Console:
+Server Region:
+```
+
+Store credentials in your password manager.
+
+## 6.5 Verify emergency recovery access
 
 Open the VPS provider's recovery console.
 
-Confirm that you can access the server independently of SSH.
+Confirm you can access the server independently of Termius.
 
-Run inside the provider console:
+Find the server SSH host key fingerprints in the provider dashboard.
+
+If the dashboard does not display them, use the trusted provider console to run:
 
 ```bash
-ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+for key in /etc/ssh/ssh_host_*_key.pub; do
+  ssh-keygen -lf "$key"
+done
 ```
 
-Save the displayed fingerprint for Step 05.
+Record the fingerprints.
+
+This is an independent server identity check.
 
 ### ✅ CHECKPOINT
 
 - [ ] VPS is running.
-- [ ] Ubuntu 24.04 is installed.
+- [ ] Ubuntu 24.04 is selected.
 - [ ] Public IPv4 is available.
-- [ ] SSH public key is installed.
-- [ ] Recovery console is accessible.
-- [ ] Provider firewall is configured.
-- [ ] Server SSH fingerprint has been recorded.
+- [ ] Termius public key is installed or initial login credentials are available.
+- [ ] Recovery console works.
+- [ ] Firewall is configured.
+- [ ] Server SSH fingerprints are recorded.
 
 ---
 
-# Step 04 — Configure domain and DNS
+# Step 07 — Configure domain and DNS
 
 🌐 DOMAIN PROVIDER DASHBOARD
 
-Open DNS management.
+Open your domain DNS management page.
 
 Create an A record.
 
@@ -522,102 +820,175 @@ Example:
 |---|---|---|---|
 | A | api | VPS_IPV4 | Auto |
 
-The resulting hostname should be:
+Expected hostname:
 
 ```text
 API_HOSTNAME
 ```
 
-If you use Cloudflare, select **DNS only** for the initial deployment.
+Example:
 
-Remove conflicting DNS records only after checking their purpose.
+```text
+api.example.com
+```
 
-Do not create an AAAA record unless IPv6 is fully configured.
+If using Cloudflare, configure the record as:
+
+```text
+DNS Only
+```
+
+Use DNS-only mode throughout this initial deployment.
+
+Do not configure an AAAA record unless IPv6 is fully configured and tested.
+
+Resolve conflicting DNS records before continuing.
 
 DNS propagation can take several minutes or longer.
 
-💻 LOCAL
-
-Check DNS resolution:
-
-```bash
-nslookup API_HOSTNAME
-```
-
-If `nslookup` is unavailable locally, continue and verify DNS from the VPS in Step 29.
+You can continue server configuration while DNS propagates.
 
 ### ✅ CHECKPOINT
 
-Your DNS record points to the VPS public IPv4 address.
-
-You may continue server setup while DNS propagates.
+The API domain A record points to your VPS public IPv4.
 
 ---
 
-# Step 05 — Connect to the VPS
+# Step 08 — Connect to the VPS using Termius
 
-💻 LOCAL — TERMINAL A
+📱 TERMIUS
 
-```bash
-ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes root@VPS_IPV4
-```
+## 8.1 Create your first Host
 
-If your provider uses an `ubuntu` login instead of root, use:
-
-```bash
-ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes ubuntu@VPS_IPV4
-```
-
-Then become root:
-
-```bash
-sudo -i
-```
-
-Use only the login method supplied by your provider.
-
-On the first connection, SSH will display a fingerprint.
-
-Compare it with the fingerprint recorded in Step 03.
-
-If it matches, enter:
+Navigate to:
 
 ```text
-yes
+Termius
+→ Hosts
+→ New Host or +
 ```
 
-Enter your SSH key passphrase if requested.
+Enter:
 
-🖥️ ROOT — TERMINAL A
+| Field | Value |
+|---|---|
+| Label | VPS Setup |
+| Address | VPS_IPV4 |
+| Protocol | SSH |
+| Port | 22 |
+| Username | root |
+| Key | VPS Production |
+| Agent Forwarding | Disabled |
 
-Verify the current user:
+If your provider uses `ubuntu` as the initial username, use `ubuntu` instead of `root`.
+
+If the provider supplied an initial password instead of SSH key authentication, use that password for this Host only.
+
+Save the Host.
+
+## 8.2 Connect
+
+Open:
+
+```text
+Hosts
+→ VPS Setup
+→ Connect
+```
+
+Termius may display a server authenticity warning.
+
+Compare the displayed fingerprint with the matching server fingerprint recorded in Step 06.
+
+Accept only if it matches.
+
+Enter your key passphrase or initial server password when requested.
+
+## 8.3 Verify the connection
+
+🔴 ROOT — SESSION A
 
 ```bash
 whoami
 ```
 
-Expected output:
+Expected:
 
 ```text
 root
 ```
 
-Verify Ubuntu:
+If the result is:
+
+```text
+ubuntu
+```
+
+Run:
+
+```bash
+sudo -i
+```
+
+Then verify:
+
+```bash
+whoami
+```
+
+Expected:
+
+```text
+root
+```
+
+> [!IMPORTANT]
+> Keep this Termius session connected until Step 17 is complete.
+>
+> On mobile, avoid closing Termius or allowing the device to terminate the app while changing SSH settings.
+
+### ✅ CHECKPOINT
+
+You are connected to your VPS inside Termius with root privileges.
+
+---
+
+# PHASE 2 — SERVER CONFIGURATION AND SECURITY
+
+---
+
+# Step 09 — Verify the server
+
+🔴 ROOT — VPS Setup
+
+Verify Ubuntu version:
 
 ```bash
 cat /etc/os-release
 ```
 
-Expected information:
+Expected:
 
 ```text
 Ubuntu 24.04 LTS
 ```
 
-Verify server architecture:
+Verify architecture:
 
 ```bash
 uname -m
+```
+
+Expected for this guide:
+
+```text
+x86_64
+```
+
+Check CPU:
+
+```bash
+nproc
 ```
 
 Check memory:
@@ -632,37 +1003,119 @@ Check disk space:
 df -h /
 ```
 
+Check existing listening services:
+
+```bash
+ss -ltnp
+```
+
+Check hostname:
+
+```bash
+hostname
+```
+
+Verify the current time:
+
+```bash
+date
+```
+
 ### ✅ CHECKPOINT
 
-You are connected to the correct VPS as root.
+Confirm you are connected to the correct fresh server.
 
-> Keep Terminal A open until Step 09 is complete.
+If the server already contains applications, databases or custom services, stop and prepare a migration plan.
 
 ---
 
-# Step 06 — Update Ubuntu and install essential packages
+# Step 10 — Update Ubuntu
 
-🖥️ ROOT — TERMINAL A
+🔴 ROOT — VPS Setup
 
-## 6.1 Update package information
+Update package information:
 
 ```bash
 apt update
 ```
 
-## 6.2 Upgrade installed packages
+Upgrade installed packages:
 
 ```bash
 apt upgrade
 ```
 
-Review the proposed changes.
+Review proposed changes.
 
-Enter `Y` if appropriate.
+Enter:
 
-Wait for completion.
+```text
+Y
+```
 
-## 6.3 Install essential packages
+Wait until the upgrade finishes.
+
+Check whether a reboot is required:
+
+```bash
+if [ -f /var/run/reboot-required ]; then
+  echo "REBOOT REQUIRED"
+else
+  echo "NO REBOOT REQUIRED"
+fi
+```
+
+If the result is `NO REBOOT REQUIRED`, continue to Step 11.
+
+If the result is `REBOOT REQUIRED`, execute:
+
+```bash
+reboot
+```
+
+Termius will disconnect.
+
+Wait until the VPS restarts.
+
+📱 TERMIUS
+
+Reconnect:
+
+```text
+Hosts
+→ VPS Setup
+→ Connect
+```
+
+If using the ubuntu account, regain root privileges:
+
+```bash
+sudo -i
+```
+
+Verify:
+
+```bash
+whoami
+```
+
+Expected:
+
+```text
+root
+```
+
+### ✅ CHECKPOINT
+
+Ubuntu is updated and any required initial reboot is complete.
+
+---
+
+# Step 11 — Install essential packages
+
+🔴 ROOT — VPS Setup
+
+Copy the complete block:
 
 ```bash
 apt install -y \
@@ -686,9 +1139,45 @@ apt install -y \
   apt-listchanges
 ```
 
-## 6.4 Configure timezone
+Wait for installation to finish.
 
-UTC is recommended for server logs and scheduled tasks.
+Verify Git:
+
+```bash
+git --version
+```
+
+Verify curl:
+
+```bash
+curl --version
+```
+
+Verify OpenSSL:
+
+```bash
+openssl version
+```
+
+Verify Nano:
+
+```bash
+nano --version
+```
+
+### ✅ CHECKPOINT
+
+All essential packages are installed successfully.
+
+---
+
+# Step 12 — Configure timezone
+
+🔴 ROOT — VPS Setup
+
+UTC is recommended for server logs, database timestamps and scheduled jobs.
+
+Set timezone:
 
 ```bash
 timedatectl set-timezone UTC
@@ -700,56 +1189,68 @@ Verify:
 timedatectl
 ```
 
-## 6.5 Check for required reboot
+Expected timezone:
 
-```bash
-if [ -f /var/run/reboot-required ]; then
-  echo "REBOOT REQUIRED"
-else
-  echo "NO REBOOT REQUIRED"
-fi
+```text
+Etc/UTC
 ```
 
-Only if reboot is required:
+or:
 
-```bash
-reboot
+```text
+UTC
 ```
 
-Wait for the server to restart.
-
-Reconnect using Step 05.
+Verify time synchronization is active.
 
 ### ✅ CHECKPOINT
 
-- [ ] Ubuntu packages are updated.
-- [ ] Essential packages are installed.
-- [ ] Timezone is UTC.
-- [ ] Required reboot has been completed.
+The server uses the correct time and timezone.
 
 ---
 
-# Step 07 — Create a non-root deployment user
+# Step 13 — Create a non-root deployment user
 
-🖥️ ROOT — TERMINAL A
+🔴 ROOT — VPS Setup
 
-## 7.1 Create the deploy user
+Create the deployment user:
 
 ```bash
 adduser deploy
 ```
 
-Enter a strong password.
+You will be asked to enter:
 
-Save the password in your password manager.
+```text
+New password:
+Retype new password:
+```
 
-This password will be used for `sudo`.
+Create a strong password.
 
-Press Enter to leave optional profile fields empty.
+Save it in your password manager.
 
-Confirm the information with `Y`.
+This password will be used when executing `sudo` commands.
 
-## 7.2 Grant sudo privileges
+You may leave the optional profile information empty.
+
+Press Enter for:
+
+```text
+Full Name
+Room Number
+Work Phone
+Home Phone
+Other
+```
+
+Confirm with:
+
+```text
+Y
+```
+
+Grant sudo privileges:
 
 ```bash
 usermod -aG sudo deploy
@@ -761,69 +1262,167 @@ Verify:
 id deploy
 ```
 
-Expected output should include:
+Expected output includes:
 
 ```text
 sudo
 ```
 
-## 7.3 Create the SSH directory
+Verify the home directory:
+
+```bash
+ls -ld /home/deploy
+```
+
+### ✅ CHECKPOINT
+
+- [ ] Deploy user exists.
+- [ ] Deploy password is securely saved.
+- [ ] Deploy user belongs to the sudo group.
+
+---
+
+# Step 14 — Configure SSH access for the deployment user
+
+🔴 ROOT — VPS Setup
+
+Create the SSH directory:
 
 ```bash
 install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
 ```
 
-## 7.4 Create the authorized keys file
+Create the authorized keys file:
 
 ```bash
 touch /home/deploy/.ssh/authorized_keys
 ```
 
+Set ownership:
+
 ```bash
 chown deploy:deploy /home/deploy/.ssh/authorized_keys
 ```
+
+Set permissions:
 
 ```bash
 chmod 600 /home/deploy/.ssh/authorized_keys
 ```
 
-## 7.5 Add your public SSH key
+Open the file:
 
 ```bash
 nano /home/deploy/.ssh/authorized_keys
 ```
 
-Paste the public key generated in Step 02.
+📱 TERMIUS
 
-It should be one complete line.
+Without disconnecting your SSH session, open:
 
-Save and exit.
+```text
+Keychain
+→ VPS Production
+→ Copy Public Key
+```
 
-## 7.6 Verify permissions
+Return to the running VPS Setup session.
+
+📝 FILE
+
+Paste the public key into Nano.
+
+The content should resemble:
+
+```text
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... production
+```
+
+Make sure it is one complete line.
+
+Save:
+
+```text
+Ctrl + O
+Enter
+Ctrl + X
+```
+
+Verify permissions:
 
 ```bash
 ls -la /home/deploy/.ssh
 ```
 
-Expected permissions:
+Expected:
 
 ```text
 drwx------ .ssh
 -rw------- authorized_keys
 ```
 
-## 7.7 Test the deploy user
-
-> [!CAUTION]
-> Keep Terminal A open.
-
-💻 LOCAL — OPEN A NEW TERMINAL B
+Verify the key format:
 
 ```bash
-ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes -o PasswordAuthentication=no deploy@VPS_IPV4
+ssh-keygen -lf /home/deploy/.ssh/authorized_keys
 ```
 
-🚀 VPS — TERMINAL B
+Expected output includes an ED25519 fingerprint.
+
+### ✅ CHECKPOINT
+
+The Termius public key is installed for the deploy user.
+
+---
+
+# Step 15 — Create a deployment Host in Termius
+
+> [!CAUTION]
+> Keep the existing VPS Setup session open.
+
+📱 TERMIUS
+
+Navigate to:
+
+```text
+Hosts
+→ New Host
+```
+
+Enter:
+
+| Field | Value |
+|---|---|
+| Label | VPS Deploy |
+| Address | VPS_IPV4 |
+| Protocol | SSH |
+| Port | 22 |
+| Username | deploy |
+| Password | Leave empty |
+| Key | VPS Production |
+| Agent Forwarding | Disabled |
+
+Save the Host.
+
+Connect:
+
+```text
+Hosts
+→ VPS Deploy
+→ Connect
+```
+
+Open it as a separate session.
+
+This is Session B.
+
+If Termius asks for the private key passphrase, enter it.
+
+If Termius asks for the server login password instead of using the configured key, stop and investigate your SSH key configuration.
+
+🟢 DEPLOY — SESSION B
+
+Verify the current user:
 
 ```bash
 whoami
@@ -835,13 +1434,25 @@ Expected:
 deploy
 ```
 
+Verify the home directory:
+
+```bash
+pwd
+```
+
+Expected:
+
+```text
+/home/deploy
+```
+
 Test sudo:
 
 ```bash
 sudo whoami
 ```
 
-Enter the deploy user's password.
+Enter the Linux deploy user's password.
 
 Expected:
 
@@ -851,35 +1462,45 @@ root
 
 ### ✅ CHECKPOINT
 
-- [ ] Deploy user exists.
-- [ ] SSH key authentication works.
-- [ ] Sudo works.
-- [ ] Terminal A remains connected.
-- [ ] Terminal B is connected as deploy.
+You now have:
 
-All remaining server commands should be executed as `deploy` unless explicitly stated otherwise.
+```text
+Session A → VPS Setup  → root
+
+Session B → VPS Deploy → deploy
+```
+
+Both sessions must remain available.
+
+From now on, execute all normal deployment commands inside `VPS Deploy`.
 
 ---
 
-# Step 08 — Configure the firewall
+# Step 16 — Configure the firewall
 
-🚀 VPS — TERMINAL B
+🟢 DEPLOY — VPS Deploy
 
-Confirm SSH is listening on port 22:
+Verify SSH listening port:
 
 ```bash
 sudo ss -ltnp | grep ':22 '
 ```
 
-If SSH uses a different port, stop and adjust the firewall and connection instructions before proceeding.
+If SSH is not using port 22, stop and adjust the firewall and Termius connection settings accordingly.
 
-Check existing firewall rules:
+Check existing firewall configuration:
 
 ```bash
 sudo ufw status verbose
 ```
 
-On a fresh VPS, UFW is usually inactive.
+Check previously added rules:
+
+```bash
+sudo ufw show added
+```
+
+On a fresh VPS, there should be no unexpected custom rules.
 
 Set default incoming policy:
 
@@ -887,7 +1508,7 @@ Set default incoming policy:
 sudo ufw default deny incoming
 ```
 
-Set default outgoing policy:
+Set outgoing policy:
 
 ```bash
 sudo ufw default allow outgoing
@@ -911,15 +1532,15 @@ Allow HTTPS:
 sudo ufw allow 443/tcp
 ```
 
-Review the configured rules:
+Review the rules:
 
 ```bash
 sudo ufw show added
 ```
 
-Confirm that port 22 is allowed before continuing.
+Confirm SSH is allowed before continuing.
 
-Enable the firewall:
+Enable UFW:
 
 ```bash
 sudo ufw enable
@@ -942,20 +1563,44 @@ Expected:
 ```text
 Status: active
 
-22/tcp     ALLOW IN
-80/tcp     ALLOW IN
-443/tcp    ALLOW IN
+22/tcp      ALLOW IN
+80/tcp      ALLOW IN
+443/tcp     ALLOW IN
 ```
 
-## Test a new SSH connection
+## 16.1 Test a new Termius connection
 
-💻 LOCAL — OPEN TERMINAL C
+📱 TERMIUS
+
+Keep Sessions A and B open.
+
+Start another independent connection:
+
+```text
+Hosts
+→ VPS Deploy
+→ New Session or Connect
+```
+
+This is Session C.
+
+If Termius reopens Session B, create a temporary Host called `VPS Test` using the same credentials.
+
+Make sure a fresh SSH authentication takes place.
+
+Disable connection sharing for this test if your Termius version provides that setting.
+
+🟢 DEPLOY — SESSION C
 
 ```bash
-ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes -o PasswordAuthentication=no deploy@VPS_IPV4
+whoami
 ```
 
-Verify:
+Expected:
+
+```text
+deploy
+```
 
 ```bash
 sudo whoami
@@ -967,43 +1612,48 @@ Expected:
 root
 ```
 
-Close only Terminal C:
+Close only Session C:
 
 ```bash
 exit
 ```
 
+Return to Session B.
+
 ### ✅ CHECKPOINT
 
 - [ ] Firewall is active.
-- [ ] SSH still works.
-- [ ] Ports 80 and 443 are allowed.
-- [ ] Port 5000 is not publicly allowed.
-- [ ] Port 27017 is not publicly allowed.
-- [ ] Port 6379 is not publicly allowed.
+- [ ] New SSH connection works.
+- [ ] SSH port is allowed.
+- [ ] HTTP and HTTPS are allowed.
+- [ ] MongoDB, Redis and application ports remain closed publicly.
 
 ---
 
-# Step 09 — Secure SSH access
+# Step 17 — Harden SSH security
 
-🚀 VPS — TERMINAL B
+🟢 DEPLOY — VPS Deploy
 
-> [!WARNING]
-> Do not continue unless the deploy user can connect with an SSH key and run sudo.
+> [!CAUTION]
+> Continue only after confirming a completely new Termius login with the deployment SSH key.
+>
+> Keep the original administrator session open.
 
-## 9.1 Back up SSH configuration
+## 17.1 Back up SSH configuration
 
 ```bash
 sudo cp -an /etc/ssh/sshd_config /etc/ssh/sshd_config.original
 ```
 
-## 9.2 Create SSH security configuration
+## 17.2 Create the SSH security configuration
 
 ```bash
 sudo nano /etc/ssh/sshd_config.d/00-production.conf
 ```
 
 📝 FILE
+
+Paste:
 
 ```text
 PermitRootLogin no
@@ -1016,19 +1666,19 @@ MaxAuthTries 5
 
 Save and exit.
 
-## 9.3 Validate configuration
+## 17.3 Validate configuration
 
 ```bash
 sudo sshd -t
 ```
 
-Expected result:
+Expected:
 
 ```text
 No output
 ```
 
-An error means the configuration must be corrected before continuing.
+If an error appears, fix it before continuing.
 
 Verify effective settings:
 
@@ -1046,23 +1696,43 @@ kbdinteractiveauthentication no
 permitemptypasswords no
 ```
 
-If the effective settings differ, inspect other SSH configuration files before proceeding.
+If the values differ, inspect existing SSH directives.
 
-## 9.4 Reload SSH
+```bash
+sudo grep -nE 'Include|Match|Authentication|PermitRootLogin' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf
+```
+
+Do not continue until the effective settings are correct.
+
+## 17.4 Reload SSH
 
 ```bash
 sudo sshd -t && sudo systemctl reload ssh
 ```
 
-## 9.5 Test a completely new connection
+## 17.5 Test another independent connection
 
-💻 LOCAL — OPEN TERMINAL C
+📱 TERMIUS
 
-```bash
-ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes -o PasswordAuthentication=no deploy@VPS_IPV4
+Open a new connection to:
+
+```text
+VPS Deploy
 ```
 
-Verify:
+Run:
+
+```bash
+whoami
+```
+
+Expected:
+
+```text
+deploy
+```
+
+Test sudo:
 
 ```bash
 sudo whoami
@@ -1074,40 +1744,51 @@ Expected:
 root
 ```
 
-If this fails, keep Terminals A and B open and use the SSH recovery instructions in Step 42.
+If this fails, keep Sessions A and B connected.
 
-If successful, close Terminal C:
+Use the SSH recovery instructions in Step 69.
+
+## 17.6 Close the administrator session
+
+Only after the new connection succeeds, switch to:
+
+```text
+VPS Setup
+```
+
+Close the original administrator session.
 
 ```bash
 exit
 ```
 
-Return to Terminal A and close the original root session:
+If you initially connected as ubuntu and used `sudo -i`, another `exit` may be required to disconnect completely.
 
-🖥️ ROOT — TERMINAL A
+Remove any temporary administrator password saved in Termius.
 
-```bash
-exit
+Do not delete your VPS Production SSH key.
+
+From this point forward, use:
+
+```text
+VPS Deploy
 ```
-
-Keep Terminal B connected.
 
 ### ✅ CHECKPOINT
 
 - [ ] Root SSH login is disabled.
-- [ ] SSH password authentication is disabled.
-- [ ] SSH public key authentication works.
-- [ ] Deploy user has working sudo access.
+- [ ] Password-based SSH authentication is disabled.
+- [ ] SSH key authentication works.
+- [ ] Deployment user can use sudo.
+- [ ] New independent Termius connections work.
 
 ---
 
-# Step 10 — Configure Fail2Ban
+# Step 18 — Configure Fail2Ban
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-Fail2Ban temporarily blocks IP addresses producing repeated authentication failures.
-
-Create a configuration file:
+Create an SSH jail configuration:
 
 ```bash
 sudo nano /etc/fail2ban/jail.d/sshd.local
@@ -1127,7 +1808,7 @@ bantime = 1h
 
 Save and exit.
 
-Validate configuration:
+Validate:
 
 ```bash
 sudo fail2ban-client -t
@@ -1157,35 +1838,39 @@ Expected:
 active
 ```
 
-Verify SSH protection:
+Verify SSH jail:
 
 ```bash
 sudo fail2ban-client status sshd
 ```
 
+Avoid repeatedly attempting failed SSH logins, as your IP can be temporarily blocked.
+
 ### ✅ CHECKPOINT
 
-The SSH jail is active.
+Fail2Ban is running and monitoring SSH.
 
 ---
 
-# Step 11 — Configure automatic security updates
+# Step 19 — Configure automatic security updates
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-Enable automatic security updates:
+Run:
 
 ```bash
 sudo dpkg-reconfigure -plow unattended-upgrades
 ```
 
-Select:
+Use the Termius arrow keys to select:
 
 ```text
 Yes
 ```
 
-Verify configuration:
+Press Enter.
+
+Verify:
 
 ```bash
 cat /etc/apt/apt.conf.d/20auto-upgrades
@@ -1198,13 +1883,13 @@ APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 ```
 
-Check scheduled timers:
+Check timer:
 
 ```bash
 systemctl list-timers apt-daily-upgrade.timer
 ```
 
-Test automatic upgrades without applying changes:
+Test configuration:
 
 ```bash
 sudo unattended-upgrade --dry-run --debug
@@ -1212,23 +1897,19 @@ sudo unattended-upgrade --dry-run --debug
 
 Wait for completion.
 
-Keep automatic reboots disabled unless you have planned for the downtime.
+Keep automatic reboots disabled unless planned downtime is acceptable.
 
 ### ✅ CHECKPOINT
 
 Automatic Ubuntu security updates are configured.
 
-Node.js, PM2 and application dependencies still require separate maintenance.
-
 ---
 
-# Step 12 — Configure swap memory
+# Step 20 — Configure swap memory
 
-🚀 VPS
+⚠️ OPTIONAL
 
-Swap can help prevent sudden out-of-memory failures during application builds.
-
-It does not replace adequate physical RAM.
+Swap can help prevent memory exhaustion during application compilation.
 
 Check existing swap:
 
@@ -1236,29 +1917,35 @@ Check existing swap:
 swapon --show
 ```
 
-Check available memory:
+Check RAM:
 
 ```bash
 free -h
 ```
 
-Check available disk space:
+Check disk:
 
 ```bash
 df -h /
 ```
 
-If sufficient swap already exists, skip to Step 13.
+If sufficient swap already exists, continue to Step 21.
 
-If no swap exists, the server has sufficient disk space and the provider supports swap files, continue.
+For a fresh VPS using ext4 with at least 3 GB free disk space and no existing swap, follow the instructions below.
 
-Verify that `/swapfile` does not already exist:
+Verify prerequisites:
 
 ```bash
-ls -l /swapfile
+test "$(findmnt -n -o FSTYPE /)" = ext4 && test ! -e /swapfile && test -z "$(swapon --noheadings --show)" && echo "READY"
 ```
 
-A missing file message is expected.
+Continue only if the output is:
+
+```text
+READY
+```
+
+Also confirm your VPS provider permits swap files.
 
 Create a 2 GB swap file:
 
@@ -1266,13 +1953,13 @@ Create a 2 GB swap file:
 sudo fallocate -l 2G /swapfile
 ```
 
-Restrict permissions:
+Set permissions:
 
 ```bash
 sudo chmod 600 /swapfile
 ```
 
-Create swap:
+Prepare swap:
 
 ```bash
 sudo mkswap /swapfile
@@ -1290,7 +1977,13 @@ Verify:
 swapon --show
 ```
 
-Only after successful activation, make it persistent:
+Expected:
+
+```text
+/swapfile    file    2G
+```
+
+Only after successful activation, make swap persistent:
 
 ```bash
 grep -qE '^/swapfile[[:space:]]' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
@@ -1302,7 +1995,7 @@ Validate filesystem configuration:
 sudo findmnt --verify
 ```
 
-Verify memory:
+Check memory:
 
 ```bash
 free -h
@@ -1310,17 +2003,19 @@ free -h
 
 ### ✅ CHECKPOINT
 
-Approximately 2 GB of swap is available if you created it.
-
-If swap activation fails, do not add it to `/etc/fstab`.
+Swap is active and configured to return after reboot.
 
 ---
 
-# Step 13 — Install Node.js using NVM
+# PHASE 3 — RUNTIME AND GITHUB
 
-🚀 VPS
+---
 
-Confirm the current user:
+# Step 21 — Install NVM
+
+🟢 DEPLOY — VPS Deploy
+
+Verify the current user:
 
 ```bash
 whoami
@@ -1332,15 +2027,19 @@ Expected:
 deploy
 ```
 
-Do not install NVM as root.
+Return to the home directory:
 
-## 13.1 Install NVM
+```bash
+cd ~
+```
+
+Install NVM using a pinned release:
 
 ```bash
 git clone --depth 1 --branch v0.42.0 https://github.com/nvm-sh/nvm.git ~/.nvm
 ```
 
-Add NVM to your shell configuration:
+Add NVM to your Bash configuration:
 
 ```bash
 cat >> ~/.bashrc <<'EOF'
@@ -1365,15 +2064,29 @@ Verify:
 nvm --version
 ```
 
-## 13.2 Install Node.js
+### ✅ CHECKPOINT
+
+NVM displays its installed version.
+
+Do not install NVM as root.
+
+---
+
+# Step 22 — Install Node.js
+
+🟢 DEPLOY — VPS Deploy
 
 This guide uses Node.js 22.
 
-Confirm that your application and locked Prisma version support it.
+Confirm that the application's dependencies and Prisma version support this Node.js major release.
+
+Install:
 
 ```bash
 nvm install 22
 ```
+
+Activate:
 
 ```bash
 nvm use 22
@@ -1385,7 +2098,7 @@ Set the installed version as default:
 nvm alias default "$(node -v)"
 ```
 
-Verify:
+Verify Node.js:
 
 ```bash
 node -v
@@ -1415,22 +2128,23 @@ Expected path begins with:
 /home/deploy/.nvm/
 ```
 
+Check installed Node.js versions:
+
+```bash
+nvm list
+```
+
 ### ✅ CHECKPOINT
 
-- [ ] NVM is installed.
-- [ ] Node.js is installed.
-- [ ] npm is installed.
-- [ ] Node.js runs under the deploy user.
+Node.js and npm are installed under the deploy user.
 
 ---
 
-# Step 14 — Install PM2
+# Step 23 — Install PM2
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-PM2 keeps your application running and restarts it after unexpected crashes.
-
-Install PM2:
+Install PM2 globally:
 
 ```bash
 npm install -g pm2
@@ -1448,16 +2162,22 @@ Check process list:
 pm2 status
 ```
 
-The process list should initially be empty.
+The initial process list should be empty.
 
-> Do not use `sudo npm install -g pm2` when using NVM.
+Do not run:
 
-## Verify a fresh login
+```text
+sudo npm install -g pm2
+```
 
-💻 LOCAL — NEW TERMINAL
+## 23.1 Verify a new Termius login
 
-```bash
-ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes deploy@VPS_IPV4
+📱 TERMIUS
+
+Open a separate fresh connection to:
+
+```text
+VPS Deploy
 ```
 
 Run:
@@ -1474,55 +2194,65 @@ npm -v
 pm2 -v
 ```
 
-Close this test connection:
+If all commands work, close only the test session:
 
 ```bash
 exit
 ```
 
-Return to Terminal B.
+Return to your main VPS Deploy session.
 
 ### ✅ CHECKPOINT
 
-Node.js, npm and PM2 work after a fresh SSH login.
+Node.js, npm and PM2 remain available after reconnecting through Termius.
 
 ---
 
-# Step 15 — Configure GitHub SSH access
+# Step 24 — Configure GitHub deployment keys
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-Create a separate SSH key for GitHub.
+You will now create a separate SSH key on the VPS.
 
-This key is independent from the SSH key used to access your VPS.
+This key allows the VPS to pull your application from GitHub.
 
-## 15.1 Generate a GitHub deployment key
+It is different from the Termius VPS Production key.
+
+## 24.1 Generate a GitHub key
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/github_api -C "production-read-only"
 ```
 
-For unattended read-only repository access, press Enter twice to leave the passphrase empty.
+For unattended read-only repository access, press Enter twice when prompted for a passphrase.
 
 Do not overwrite an existing key.
 
-Display the public key:
+## 24.2 Display the public key
 
 ```bash
 cat ~/.ssh/github_api.pub
 ```
 
-Copy the entire output.
+Select and copy the entire public key from the Termius terminal.
 
-## 15.2 Add the key to GitHub
+The output should begin with:
+
+```text
+ssh-ed25519
+```
+
+Do not copy the contents of the private key.
+
+## 24.3 Add the public key to GitHub
 
 🌐 GITHUB DASHBOARD
 
-Navigate to:
+Open:
 
 ```text
 GitHub
-→ Repository
+→ Your Repository
 → Settings
 → Deploy keys
 → Add deploy key
@@ -1532,10 +2262,11 @@ Enter:
 
 ```text
 Title: Production VPS
-Key: Paste the public key
+
+Key: Paste the public key copied from Termius
 ```
 
-Leave this option unchecked:
+Leave the following unchecked:
 
 ```text
 Allow write access
@@ -1549,9 +2280,11 @@ Add key
 
 If your organization disables deploy keys, obtain an approved read-only repository credential.
 
-## 15.3 Configure SSH
+## 24.4 Configure GitHub SSH settings
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
+
+Open:
 
 ```bash
 nano ~/.ssh/config
@@ -1559,7 +2292,7 @@ nano ~/.ssh/config
 
 📝 FILE
 
-Add the following configuration:
+Add:
 
 ```text
 Host github-api
@@ -1571,7 +2304,11 @@ Host github-api
 
 Save and exit.
 
-Restrict permissions:
+Set permissions:
+
+```bash
+chmod 700 ~/.ssh
+```
 
 ```bash
 chmod 600 ~/.ssh/config
@@ -1581,72 +2318,125 @@ chmod 600 ~/.ssh/config
 chmod 600 ~/.ssh/github_api
 ```
 
-## 15.4 Test GitHub access
+```bash
+chmod 644 ~/.ssh/github_api.pub
+```
+
+### ✅ CHECKPOINT
+
+GitHub has the VPS deployment public key.
+
+---
+
+# Step 25 — Verify GitHub access
+
+🟢 DEPLOY — VPS Deploy
+
+Run:
 
 ```bash
 git ls-remote --exit-code github-api:REPO_SLUG.git refs/heads/DEPLOY_BRANCH
 ```
 
-On first connection, compare the displayed SSH host fingerprint against GitHub's official fingerprints:
+On the first connection, GitHub will present an SSH fingerprint.
+
+Compare it with GitHub's official published fingerprints:
 
 https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
 
 Accept only if the fingerprint matches.
 
-Expected output:
+Expected:
 
 ```text
 COMMIT_HASH    refs/heads/DEPLOY_BRANCH
 ```
 
+If GitHub reports permission denied, stop and check the deployment key configuration.
+
 ### ✅ CHECKPOINT
 
-Your VPS can read the correct GitHub repository and deployment branch.
+Your VPS can securely access the intended GitHub repository and branch.
 
 ---
 
-# PART 2 — DATABASE AND APPLICATION SETUP
+# PHASE 4 — DATABASE AND REDIS
 
 ---
 
-# Step 16 — Configure MongoDB
+# Step 26 — Choose MongoDB hosting
 
-> [!IMPORTANT]
-> Choose exactly one of the following options.
->
-> - Option A — MongoDB Atlas
-> - Option B — Self-hosted MongoDB
->
-> Do not install both unless your application specifically requires both.
+Choose one database hosting option.
 
 | Feature | MongoDB Atlas | Self-hosted MongoDB |
 |---|---|---|
+| Installation | Managed | Manual |
 | Maintenance | Managed | Your responsibility |
-| Server resources | Separate | Uses VPS resources |
+| VPS resources | Separate | Uses VPS resources |
 | Backups | Depends on cluster tier | Configure manually |
 | Replica set | Managed | Configure manually |
-| High availability | Depends on deployment | Single VPS has no failover |
-
----
+| Infrastructure failover | Depends on deployment | Single VPS provides no failover |
 
 ## Option A — MongoDB Atlas
 
+Follow:
+
+```text
+Step 27
+↓
+Step 33
+```
+
+Skip Steps 28–32.
+
+## Option B — Self-hosted MongoDB
+
+Follow:
+
+```text
+Step 28
+↓
+Step 29
+↓
+Step 30
+↓
+Step 31
+↓
+Step 32
+↓
+Step 33
+```
+
+Skip Step 27.
+
+> Do not configure both database options unless your application specifically requires multiple databases.
+
+---
+
+# Step 27 — Configure MongoDB Atlas
+
+⚠️ ONLY FOR MONGODB ATLAS USERS
+
+If you are hosting MongoDB on your VPS, skip directly to Step 28.
+
 <details>
-<summary>Click to expand MongoDB Atlas instructions</summary>
+<summary>Click to expand MongoDB Atlas configuration</summary>
 
 🌐 MONGODB ATLAS DASHBOARD
-
-### A.1 Create a cluster
 
 Open:
 
 https://cloud.mongodb.com/
 
-Create a project and a cluster supporting transactions.
+## 27.1 Create a cluster
+
+Create a project.
+
+Create a cluster supporting database transactions.
 
 Choose a region close to your VPS.
 
-### A.2 Create a database user
+## 27.2 Create an application user
 
 Navigate to:
 
@@ -1656,14 +2446,15 @@ Security
 → Add New Database User
 ```
 
-Create:
+Configure:
 
 ```text
 Username: appUser
-Password: Generate a unique strong password
+
+Password: Generate a unique secure password
 ```
 
-Grant the user:
+Grant:
 
 ```text
 readWrite on my_database
@@ -1671,9 +2462,7 @@ readWrite on my_database
 
 Avoid granting administrative privileges to your application.
 
-Save the password securely.
-
-### A.3 Configure network access
+## 27.3 Configure network access
 
 Navigate to:
 
@@ -1683,23 +2472,23 @@ Security
 → Add IP Address
 ```
 
-Add your VPS's actual outbound IPv4 address.
+Add your VPS outbound public IPv4.
 
-For a VPS with direct public IPv4, this is generally:
+For a VPS with direct public IPv4, this will generally be:
 
 ```text
 VPS_IPV4/32
 ```
 
-Confirm with your provider if outbound traffic uses NAT.
+Verify the actual outbound address if your provider uses NAT.
 
-Do not allow:
+Do not allow all internet addresses:
 
 ```text
 0.0.0.0/0
 ```
 
-### A.4 Obtain the connection string
+## 27.4 Obtain the connection string
 
 Navigate to:
 
@@ -1718,84 +2507,93 @@ Example format:
 mongodb+srv://appUser:PASSWORD@YOUR_CLUSTER_HOST/my_database?retryWrites=true&w=majority
 ```
 
-Use the exact hostname and connection options supplied by Atlas.
+Preserve the actual hostname and connection options supplied by Atlas.
 
 Encode special characters in the username and password correctly.
 
 A randomly generated hexadecimal password avoids URL encoding complications.
 
-Save the completed URI in your password manager.
+Save the completed URI securely.
 
-### A.5 Configure Atlas backups
+## 27.5 Configure backups
 
-Enable backups on a supported cluster tier.
+Enable backups on a supported tier.
 
-Configure retention and verify that restoration to a separate cluster is supported.
+Configure backup frequency and retention.
+
+Confirm that you can restore to a separate test cluster.
 
 ### ✅ CHECKPOINT
 
-- [ ] Cluster is running.
+- [ ] Atlas cluster is running.
 - [ ] Database user exists.
 - [ ] VPS outbound IP is authorized.
-- [ ] Connection string is saved.
+- [ ] Connection string is securely saved.
 - [ ] Backup strategy is configured.
 
-Continue to Step 17.
+Continue directly to Step 33.
 
 </details>
 
 ---
 
-## Option B — Self-hosted MongoDB 8.0
+# Step 28 — Install self-hosted MongoDB
 
-<details>
-<summary>Click to expand complete self-hosted MongoDB instructions</summary>
+⚠️ ONLY FOR SELF-HOSTED MONGODB
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-Prisma's MongoDB connector requires replica set support for operations involving transactions.
+This guide uses MongoDB Community Edition 8.0.
 
-This guide configures a single-member replica set.
+Prisma requires replica set support for operations involving transactions.
 
-A single-member replica set does not provide automatic failover or protection against VPS loss.
+You will configure a single-member replica set.
 
-### B.1 Verify CPU compatibility
+## 28.1 Verify CPU compatibility
 
 ```bash
 dpkg --print-architecture
 ```
 
+Expected:
+
+```text
+amd64
+```
+
+Check CPU features:
+
 ```bash
 lscpu | grep -E 'Architecture|avx'
 ```
 
-On x86_64, verify AVX support.
+For x86_64, confirm AVX support.
 
-If AVX is unavailable, use a compatible VPS or MongoDB Atlas.
+If the VPS CPU does not support AVX, use a compatible VPS or MongoDB Atlas.
 
-### B.2 Download MongoDB signing key
+## 28.2 Download the MongoDB signing key
 
 ```bash
 curl -fsSL https://pgp.mongodb.com/server-8.0.asc -o ~/mongo-8.asc
 ```
 
-Inspect the fingerprint:
+Inspect the key:
 
 ```bash
 gpg --show-keys --fingerprint ~/mongo-8.asc
 ```
 
-Expected MongoDB 8.0 signing key fingerprint at the time this guide was prepared:
+Expected MongoDB 8.0 release signing fingerprint at preparation time:
 
 ```text
 4B0752C1BCA238C0B4EE14DC41DE058A4E7DCA05
 ```
 
-Verify against the official MongoDB installation documentation.
+Verify against the official MongoDB documentation.
 
 Stop if the fingerprint unexpectedly differs.
 
-### B.3 Install the signing key
+## 28.3 Install the signing key
 
 ```bash
 gpg --dearmor < ~/mongo-8.asc | sudo tee /usr/share/keyrings/mongodb-server-8.0.gpg >/dev/null
@@ -1805,25 +2603,25 @@ gpg --dearmor < ~/mongo-8.asc | sudo tee /usr/share/keyrings/mongodb-server-8.0.
 sudo chmod 644 /usr/share/keyrings/mongodb-server-8.0.gpg
 ```
 
-### B.4 Add the MongoDB repository
+## 28.4 Add MongoDB repository
 
 ```bash
 echo "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] https://repo.mongodb.org/apt/ubuntu noble/mongodb-org/8.0 multiverse" | sudo tee /etc/apt/sources.list.d/mongodb-org-8.0.list
 ```
 
-Update package information:
+Update packages:
 
 ```bash
 sudo apt update
 ```
 
-### B.5 Install MongoDB
+## 28.5 Install MongoDB
 
 ```bash
 sudo apt install -y mongodb-org
 ```
 
-Verify installation:
+Verify:
 
 ```bash
 mongod --version
@@ -1843,19 +2641,29 @@ mongodump --version
 mongorestore --version
 ```
 
-### B.6 Stop MongoDB before configuring it
+Stop MongoDB before configuration:
 
 ```bash
 sudo systemctl stop mongod
 ```
 
-### B.7 Back up the default configuration
+### ✅ CHECKPOINT
+
+MongoDB and database tools are installed.
+
+---
+
+# Step 29 — Configure MongoDB security
+
+🟢 DEPLOY — VPS Deploy
+
+## 29.1 Back up MongoDB configuration
 
 ```bash
 sudo cp -an /etc/mongod.conf /etc/mongod.conf.original
 ```
 
-### B.8 Generate the replica set keyfile
+## 29.2 Generate a replica set keyfile
 
 ```bash
 sudo sh -c 'set -Ce; umask 077; openssl rand -base64 756 > /etc/mongodb-keyfile'
@@ -1879,7 +2687,7 @@ Verify:
 sudo ls -l /etc/mongodb-keyfile
 ```
 
-Expected permissions:
+Expected:
 
 ```text
 -r-------- mongodb mongodb
@@ -1887,15 +2695,19 @@ Expected permissions:
 
 Never regenerate an existing replica set keyfile without a planned key rotation procedure.
 
-### B.9 Configure MongoDB
+## 29.3 Configure MongoDB
+
+Open:
 
 ```bash
 sudo nano /etc/mongod.conf
 ```
 
-Locate the existing `net` section.
+Find the existing `net` section.
 
-Make sure it looks like:
+📝 FILE
+
+Configure:
 
 ```yaml
 net:
@@ -1903,7 +2715,7 @@ net:
   bindIp: 127.0.0.1
 ```
 
-Locate or add the security section:
+Find or add the security section:
 
 ```yaml
 security:
@@ -1911,7 +2723,7 @@ security:
   keyFile: /etc/mongodb-keyfile
 ```
 
-Locate or add the replication section:
+Find or add the replication section:
 
 ```yaml
 replication:
@@ -1920,15 +2732,16 @@ replication:
 
 Important:
 
-- Preserve existing storage and logging sections.
+- Preserve existing storage configuration.
+- Preserve existing logging configuration.
 - Do not duplicate top-level YAML keys.
-- Uncomment existing sections where appropriate.
+- Uncomment existing sections where necessary.
 - Use spaces instead of tabs.
-- Never bind MongoDB publicly.
+- Never configure `bindIp: 0.0.0.0`.
 
 Save and exit.
 
-### B.10 Enable and start MongoDB
+## 29.4 Start MongoDB
 
 ```bash
 sudo systemctl daemon-reload
@@ -1938,7 +2751,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now mongod
 ```
 
-Check status:
+Verify:
 
 ```bash
 sudo systemctl is-active mongod
@@ -1950,7 +2763,7 @@ Expected:
 active
 ```
 
-Verify the listening address:
+Verify listening address:
 
 ```bash
 sudo ss -ltnp | grep 27017
@@ -1962,7 +2775,7 @@ Expected:
 127.0.0.1:27017
 ```
 
-If MongoDB fails to start, inspect:
+If MongoDB fails, inspect:
 
 ```bash
 sudo journalctl -u mongod -n 100 --no-pager
@@ -1972,9 +2785,15 @@ sudo journalctl -u mongod -n 100 --no-pager
 sudo tail -100 /var/log/mongodb/mongod.log
 ```
 
-Do not continue until MongoDB is running correctly.
+### ✅ CHECKPOINT
 
-### B.11 Initialize the replica set
+MongoDB is running with authentication enabled and listening only on localhost.
+
+---
+
+# Step 30 — Configure MongoDB replica set
+
+🟢 DEPLOY — VPS Deploy
 
 Open MongoDB shell:
 
@@ -1982,9 +2801,13 @@ Open MongoDB shell:
 mongosh --host 127.0.0.1
 ```
 
+Your Termius terminal is now inside MongoDB shell.
+
+The prompt will change.
+
 🍃 MONGOSH
 
-Run the following exactly once on this new MongoDB installation:
+Run this command exactly once on the new installation:
 
 ```javascript
 rs.initiate({
@@ -2004,7 +2827,7 @@ Expected result includes:
 ok: 1
 ```
 
-Wait several seconds.
+Wait approximately 10 seconds.
 
 Check primary status:
 
@@ -2018,27 +2841,41 @@ Expected:
 true
 ```
 
-If false, wait and repeat only the primary-status check.
+If it returns false, wait several seconds and repeat only the primary status command.
 
-Do not repeat `rs.initiate()`.
+Do not run `rs.initiate()` again.
 
-### B.12 Prepare database passwords
+Keep MongoDB shell open.
 
-Using your password manager, generate three different passwords.
+### ✅ CHECKPOINT
 
-| Account | Purpose |
-|---|---|
-| siteAdmin | Database administration |
-| appUser | Application database access |
-| backupUser | Database backups |
+The MongoDB replica set has been initialized and is writable.
 
-Use unique 64-character random hexadecimal passwords where possible.
+---
 
-Store them securely.
-
-### B.13 Create the first administrator
+# Step 31 — Create MongoDB users
 
 🍃 MONGOSH
+
+Prepare three different secure passwords using your password manager.
+
+Recommended format:
+
+```text
+64 random hexadecimal characters per password
+```
+
+| Username | Purpose |
+|---|---|
+| siteAdmin | Database administration |
+| appUser | Application access |
+| backupUser | Read-only backups |
+
+Do not paste the passwords directly into JavaScript commands.
+
+Use the interactive password prompts shown below.
+
+## 31.1 Create the administrator
 
 ```javascript
 use admin
@@ -2057,13 +2894,7 @@ db.createUser({
 })
 ```
 
-Enter the administrator password when prompted.
-
-Expected result includes:
-
-```text
-ok: 1
-```
+Enter the administrator password when requested.
 
 Authenticate:
 
@@ -2071,21 +2902,21 @@ Authenticate:
 db.auth("siteAdmin", passwordPrompt())
 ```
 
-Enter the administrator password.
+Enter the administrator password again.
 
-Verify replica set status:
+Verify:
 
 ```javascript
 rs.status()
 ```
 
-Expected state:
+Expected replica state:
 
 ```text
 PRIMARY
 ```
 
-### B.14 Create application database user
+## 31.2 Create the application user
 
 ```javascript
 use my_database
@@ -2106,7 +2937,7 @@ db.createUser({
 
 Enter the application user's password.
 
-### B.15 Create backup user
+## 31.3 Create the backup user
 
 ```javascript
 db.createUser({
@@ -2123,7 +2954,7 @@ db.createUser({
 
 Enter the backup user's password.
 
-Verify users:
+## 31.4 Verify users
 
 ```javascript
 db.getUsers()
@@ -2136,15 +2967,28 @@ appUser
 backupUser
 ```
 
-Exit MongoDB:
+Exit MongoDB shell:
 
 ```javascript
 exit
 ```
 
-### B.16 Test authenticated access
+You should now return to the normal Termius Linux terminal.
 
-🚀 VPS
+### ✅ CHECKPOINT
+
+- [ ] Database administrator is created.
+- [ ] Application user is created.
+- [ ] Backup user is created.
+- [ ] All passwords are securely stored.
+
+---
+
+# Step 32 — Verify MongoDB connectivity
+
+🟢 DEPLOY — VPS Deploy
+
+Run an authenticated connection test:
 
 ```bash
 mongosh 'mongodb://127.0.0.1:27017/my_database?authSource=my_database&replicaSet=rs0' -u appUser --eval 'db.getCollectionNames()' -p
@@ -2152,51 +2996,55 @@ mongosh 'mongodb://127.0.0.1:27017/my_database?authSource=my_database&replicaSet
 
 Enter the application user's password.
 
-An empty collection list is expected for a new database.
+Expected output for an empty database:
 
-### B.17 Prepare the application connection string
+```text
+[]
+```
 
-Save the following format in your password manager:
+A list of collections is also valid if collections already exist as expected.
+
+## 32.1 Prepare the database URL
+
+The production database connection string will follow this format:
 
 ```text
 mongodb://appUser:YOUR_APP_PASSWORD@127.0.0.1:27017/my_database?authSource=my_database&replicaSet=rs0
 ```
 
-Replace `YOUR_APP_PASSWORD` with the actual application user password.
+Replace `YOUR_APP_PASSWORD` with the actual application password.
 
-Do not use the administrator password.
+Save the completed URL in your password manager.
+
+Never use the administrator password in your application.
 
 ### ✅ CHECKPOINT
 
-- [ ] MongoDB is installed.
-- [ ] MongoDB starts automatically.
-- [ ] MongoDB listens only on localhost.
-- [ ] Authentication is enabled.
-- [ ] Replica set is initialized.
-- [ ] Replica set is PRIMARY.
-- [ ] Administrator exists.
-- [ ] Application user exists.
-- [ ] Backup user exists.
-- [ ] Authenticated connection works.
-
-Continue to Step 17.
-
-</details>
+- [ ] MongoDB authentication works.
+- [ ] Application database URL is prepared.
+- [ ] Replica set is operational.
+- [ ] MongoDB is not publicly exposed.
 
 ---
 
-# Step 17 — Install Redis
+# Step 33 — Install and configure Redis
 
 ⚠️ OPTIONAL
 
-Complete this step if your application uses Redis, BullMQ, background queues or Redis-based caching.
+Complete this step if your application uses:
 
-Otherwise, continue directly to Step 18.
+- Redis
+- BullMQ
+- Background jobs
+- Redis-based caching
+- Redis-based session storage
+
+Otherwise, continue directly to Step 34.
 
 <details>
-<summary>Click to expand Redis installation instructions</summary>
+<summary>Click to expand Redis installation</summary>
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
 Install Redis:
 
@@ -2210,13 +3058,13 @@ Back up configuration:
 sudo cp -an /etc/redis/redis.conf /etc/redis/redis.conf.original
 ```
 
-Edit configuration:
+Edit:
 
 ```bash
 sudo nano /etc/redis/redis.conf
 ```
 
-Find and update the existing directives.
+Find the existing directives and update them.
 
 📝 FILE
 
@@ -2226,7 +3074,7 @@ protected-mode yes
 supervised systemd
 ```
 
-For BullMQ and persistent jobs, configure:
+For BullMQ, configure persistence and memory policy:
 
 ```text
 appendonly yes
@@ -2234,7 +3082,7 @@ appendfsync everysec
 maxmemory-policy noeviction
 ```
 
-Do not duplicate configuration directives unnecessarily.
+Do not unnecessarily duplicate existing configuration directives.
 
 Save and exit.
 
@@ -2244,13 +3092,13 @@ Enable Redis:
 sudo systemctl enable redis-server
 ```
 
-Restart Redis:
+Restart:
 
 ```bash
 sudo systemctl restart redis-server
 ```
 
-Verify status:
+Check service status:
 
 ```bash
 sudo systemctl is-active redis-server
@@ -2280,13 +3128,13 @@ Verify memory policy:
 redis-cli CONFIG GET maxmemory-policy
 ```
 
-For BullMQ, expected:
+Expected for BullMQ:
 
 ```text
 noeviction
 ```
 
-Verify the listening address:
+Verify listening address:
 
 ```bash
 sudo ss -ltnp | grep 6379
@@ -2300,58 +3148,116 @@ Expected:
 
 This configuration assumes a dedicated VPS with trusted local users.
 
-For shared machines, configure Redis ACL authentication and update every application client accordingly.
+For shared servers, configure Redis ACL credentials and update all application clients.
 
 Monitor Redis memory and disk usage.
 
-Append-only persistence can still lose recent writes during failures.
+Append-only persistence can still lose recent writes during a failure.
 
 ### ✅ CHECKPOINT
 
 - [ ] Redis is active.
-- [ ] Redis responds with PONG.
+- [ ] Redis returns PONG.
 - [ ] Redis listens only on localhost.
-- [ ] BullMQ memory policy is configured if required.
+- [ ] BullMQ memory policy is configured.
+- [ ] Persistence is configured where required.
 
 </details>
 
 ---
 
-# Step 18 — Clone the GitHub repository
+# PHASE 5 — APPLICATION DEPLOYMENT
 
-🚀 VPS
+---
 
-## 18.1 Create the application directory structure
+# Step 34 — Create the application directory structure
+
+🟢 DEPLOY — VPS Deploy
+
+Return to your home directory:
+
+```bash
+cd ~
+```
+
+Create the main directory:
 
 ```bash
 install -d -m 700 ~/app
 ```
 
+Create the releases directory:
+
 ```bash
 install -d -m 700 ~/app/releases
 ```
+
+Create the shared configuration directory:
 
 ```bash
 install -d -m 700 ~/app/shared
 ```
 
-The directory structure will be:
+Verify:
+
+```bash
+ls -la ~/app
+```
+
+Your deployment directory will eventually look like:
 
 ```text
 /home/deploy/app/
+│
 ├── source/
+│   └── GitHub repository
+│
 ├── releases/
-└── shared/
-    └── .env
+│   ├── 20260101T120000Z-abc1234567/
+│   └── 20260102T120000Z-def1234567/
+│
+├── shared/
+│   ├── .env
+│   └── dump.yml
+│
+├── prepare
+├── install-dependencies
+├── build
+├── activate
+├── backup
+├── candidate
+├── live
+└── previous
 ```
 
-The source directory stores your Git repository.
+## Why this structure is used
 
-Each deployment receives a separate release directory.
+| Directory or file | Purpose |
+|---|---|
+| source | Stores the GitHub repository |
+| releases | Stores separate application builds |
+| shared | Stores persistent configuration |
+| prepare | Creates a new release |
+| install-dependencies | Installs locked dependencies |
+| build | Builds the application |
+| activate | Starts a selected release |
+| candidate | Identifies the release being prepared |
+| live | Identifies the current working release |
+| previous | Identifies the rollback release |
 
-The shared directory stores persistent configuration outside the releases.
+Persistent uploads must be stored outside release directories.
 
-## 18.2 Clone the repository
+### ✅ CHECKPOINT
+
+The application directory structure exists.
+
+---
+
+# Step 35 — Clone the GitHub repository
+
+🟢 DEPLOY — VPS Deploy
+
+Clone your repository:
 
 ```bash
 git clone --branch DEPLOY_BRANCH --single-branch github-api:REPO_SLUG.git ~/app/source
@@ -2363,7 +3269,7 @@ Enter the repository:
 cd ~/app/source
 ```
 
-Verify:
+Verify location:
 
 ```bash
 pwd
@@ -2375,19 +3281,19 @@ Expected:
 /home/deploy/app/source
 ```
 
+Check branch:
+
+```bash
+git branch --show-current
+```
+
 Check Git status:
 
 ```bash
 git status
 ```
 
-Check current branch:
-
-```bash
-git branch --show-current
-```
-
-Check the latest commit:
+Check latest commit:
 
 ```bash
 git log -1 --oneline
@@ -2401,15 +3307,13 @@ ls -la
 
 ### ✅ CHECKPOINT
 
-The correct repository and production branch have been cloned.
+The correct repository and branch have been cloned successfully.
 
 ---
 
-# Step 19 — Inspect the application
+# Step 36 — Inspect application requirements
 
-🚀 VPS
-
-Make sure you are inside the repository:
+🟢 DEPLOY — VPS Deploy
 
 ```bash
 cd ~/app/source
@@ -2423,14 +3327,13 @@ cat package.json
 
 Check:
 
-- Node.js engine requirements
-- Production start script
-- Build script
-- Prisma dependency
-- Prisma Client dependency
-- Package manager
+- Build command
+- Production entry point
+- Node.js version requirements
+- Prisma dependencies
 - Installation scripts
-- Background worker scripts
+- Post-installation scripts
+- Background worker entry points
 
 Check lockfiles:
 
@@ -2438,17 +3341,7 @@ Check lockfiles:
 ls -1 package-lock.json pnpm-lock.yaml yarn.lock 2>/dev/null
 ```
 
-Identify your package manager.
-
-| Lockfile | Package manager |
-|---|---|
-| package-lock.json | npm |
-| pnpm-lock.yaml | pnpm |
-| yarn.lock | Yarn |
-
-Your project should have one intended lockfile.
-
-Check Prisma schema:
+Check Prisma directory:
 
 ```bash
 ls -la prisma
@@ -2460,36 +3353,27 @@ Inspect schema:
 cat prisma/schema.prisma
 ```
 
-For a conventional Prisma MongoDB project, the datasource resembles:
-
-```prisma
-datasource db {
-  provider = "mongodb"
-  url      = env("DATABASE_URL")
-}
-```
-
-Use the configuration format required by your installed Prisma version.
-
-Check environment examples:
+Check available environment files:
 
 ```bash
 ls -la .env*
 ```
 
-If an example file exists:
+A missing file message is acceptable if no example file exists.
+
+If `.env.example` exists:
 
 ```bash
 cat .env.example
 ```
 
-Verify production environment files are not tracked:
+Check whether production secrets are tracked:
 
 ```bash
 git ls-files '.env' '.env.production' '.env.local'
 ```
 
-Expected result:
+Expected:
 
 ```text
 No output
@@ -2507,26 +3391,21 @@ Expected:
 .env
 ```
 
-If secrets have been committed, stop, rotate them and correct the repository before continuing.
+If credentials have been committed, rotate them and correct the repository before continuing.
 
-Review all installation and build scripts for unexpected database changes.
+Review all dependency installation and build scripts for automatic database changes.
 
 ### ✅ CHECKPOINT
 
-- [ ] Package manager is identified.
-- [ ] Build command is known.
-- [ ] Entry point is confirmed.
-- [ ] Required environment variables are known.
-- [ ] Prisma supports MongoDB.
-- [ ] Production credentials are excluded from Git.
+You understand the application's production requirements.
 
 ---
 
-# Step 20 — Configure production environment variables
+# Step 37 — Configure production environment variables
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-## 20.1 Create a protected environment file
+## 37.1 Create a protected environment file
 
 ```bash
 umask 077
@@ -2540,11 +3419,11 @@ touch ~/app/shared/.env
 chmod 600 ~/app/shared/.env
 ```
 
-## 20.2 Generate application secrets
+## 37.2 Generate secure application secrets
 
-Generate independent secrets using a password manager.
+Prefer a password manager.
 
-Alternatively, generate a secret on your VPS:
+Alternatively, generate a secure secret inside Termius:
 
 ```bash
 openssl rand -hex 64
@@ -2552,11 +3431,17 @@ openssl rand -hex 64
 
 Copy the generated value into your password manager.
 
-Generate a separate value for every independent signing or encryption secret.
+Generate another independent secret:
 
-Never reuse your database password as your JWT secret.
+```bash
+openssl rand -hex 64
+```
 
-## 20.3 Edit the environment file
+Never reuse database passwords as JWT secrets.
+
+Avoid storing generated secrets in Termius Snippets or shared session logs.
+
+## 37.3 Edit the environment file
 
 ```bash
 nano ~/app/shared/.env
@@ -2564,9 +3449,7 @@ nano ~/app/shared/.env
 
 📝 FILE
 
-The following is an example template.
-
-Use the exact environment variable names required by your application.
+Example configuration:
 
 ```env
 NODE_ENV=production
@@ -2584,29 +3467,31 @@ REDIS_PORT=6379
 API_URL="https://API_HOSTNAME"
 ```
 
-For MongoDB Atlas, replace the entire `DATABASE_URL` value with the completed Atlas connection string from Step 16.
+Replace every `CHANGE_ME` value.
 
-For applications without Redis, remove unused Redis variables.
+For MongoDB Atlas, replace the entire `DATABASE_URL` with the completed Atlas URI from Step 27.
 
-Add all additional required variables, such as:
+For projects without Redis, remove unnecessary Redis settings.
+
+Use the exact variable names required by your project.
+
+Add any required application-specific settings:
 
 ```text
 Frontend URL
 CORS origins
-Email provider credentials
+Email credentials
 Cloud storage credentials
-Payment provider credentials
-OAuth redirect URLs
+Payment credentials
+OAuth credentials
 Webhook signing secrets
 ```
-
-Do not leave placeholder credentials.
 
 Use simple `KEY=value` formatting compatible with Node.js and Prisma.
 
 Save and exit.
 
-## 20.4 Verify permissions
+## 37.4 Verify permissions
 
 ```bash
 stat -c '%a %U' ~/app/shared/.env
@@ -2618,17 +3503,17 @@ Expected:
 600 deploy
 ```
 
-## 20.5 Check for unchanged example values
+## 37.5 Check for unfinished placeholders
 
 ```bash
 if grep -qE 'CHANGE_ME|YOUR_APP_PASSWORD|YOUR_CLUSTER_HOST' ~/app/shared/.env; then
-  echo "ERROR: Replace remaining placeholders"
+  echo "ERROR: Replace all remaining placeholders"
 else
   echo "No known placeholders found"
 fi
 ```
 
-## 20.6 Verify Node.js can load the configuration
+## 37.6 Verify Node.js can load the file
 
 ```bash
 node --env-file="$HOME/app/shared/.env" -e '
@@ -2651,28 +3536,31 @@ Expected:
 Basic environment validation passed
 ```
 
+This check verifies basic configuration only.
+
+Confirm that every application-specific required variable is present.
+
 ### ✅ CHECKPOINT
 
-- [ ] Environment file exists.
-- [ ] Permissions are restricted.
-- [ ] Production database URL is correct.
-- [ ] Application secrets are configured.
-- [ ] No placeholder passwords remain.
-- [ ] An encrypted recovery copy exists in your password manager.
+- [ ] Production configuration is complete.
+- [ ] No example passwords remain.
+- [ ] Database connection string is correct.
+- [ ] Environment file permissions are restricted.
+- [ ] Recovery copy is stored securely.
 
 ---
 
-# Step 21 — Prepare a release and install dependencies
+# Step 38 — Prepare the first application release
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-This deployment strategy keeps every application release in a separate directory.
+This step creates a reusable deployment script.
 
-A failed build will leave the previous running release untouched.
+Future deployments will use this script to prepare new releases without modifying the currently running application.
 
-## 21.1 Create the release preparation script
+## 38.1 Create the preparation script
 
-Copy the entire block, including the final `EOF`.
+Copy the entire block into Termius.
 
 ```bash
 cat > ~/app/prepare <<'EOF'
@@ -2693,7 +3581,7 @@ git worktree add --detach "$dir" "$sha"
 cd "$dir"
 
 if [[ -e .env || -L .env ]]; then
-  echo "Unexpected .env file found"
+  echo "ERROR: Unexpected .env file found"
   exit 1
 fi
 
@@ -2709,7 +3597,7 @@ git log -1 --oneline
 EOF
 ```
 
-Make it executable:
+Make executable:
 
 ```bash
 chmod 700 ~/app/prepare
@@ -2727,15 +3615,17 @@ Expected:
 No output
 ```
 
-## 21.2 Create the first release
+## 38.2 Prepare the first release
 
 ```bash
 ~/app/prepare
 ```
 
-Verify the displayed commit is the intended GitHub commit.
+Verify the displayed Git commit against the intended GitHub commit.
 
-Enter the release directory:
+Stop if it differs.
+
+Enter the new release:
 
 ```bash
 cd "$(cat ~/app/candidate)"
@@ -2753,7 +3643,7 @@ Expected path format:
 /home/deploy/app/releases/TIMESTAMP-COMMIT
 ```
 
-Verify the environment file link:
+Verify environment file link:
 
 ```bash
 ls -l .env
@@ -2765,11 +3655,23 @@ Expected target:
 /home/deploy/app/shared/.env
 ```
 
-## 21.3 Create the dependency installation script
+### ✅ CHECKPOINT
 
-The following helper automatically identifies npm, pnpm or Yarn.
+The first release directory exists and contains the intended application code.
 
-It expects exactly one lockfile.
+---
+
+# Step 39 — Install project dependencies
+
+🟢 DEPLOY — VPS Deploy
+
+This helper automatically selects npm, pnpm or Yarn based on the committed lockfile.
+
+For pnpm and Yarn, ensure the repository specifies the intended package manager version.
+
+This guide assumes conventional `node_modules` installations.
+
+## 39.1 Create the dependency installation script
 
 ```bash
 cat > ~/app/install-dependencies <<'EOF'
@@ -2792,11 +3694,12 @@ for f in package-lock.json pnpm-lock.yaml yarn.lock; do
 done
 
 if [[ ${#files[@]} != 1 ]]; then
-  echo "ERROR: Expected exactly one package lockfile"
+  echo "ERROR: Expected exactly one supported lockfile"
   exit 1
 fi
 
 case "${files[0]}" in
+
   package-lock.json)
     echo "Installing npm dependencies"
     npm ci --include=dev
@@ -2804,14 +3707,19 @@ case "${files[0]}" in
 
   pnpm-lock.yaml)
     echo "Installing pnpm dependencies"
+
     node -e 'if (!require("./package.json").packageManager) process.exit(1)'
+
     corepack enable
+
     pnpm install --frozen-lockfile
     ;;
 
   yarn.lock)
     echo "Installing Yarn dependencies"
+
     node -e 'if (!require("./package.json").packageManager) process.exit(1)'
+
     corepack enable
 
     case "$(yarn --version)" in
@@ -2823,13 +3731,14 @@ case "${files[0]}" in
         ;;
     esac
     ;;
+
 esac
 
-echo "Dependencies installed successfully"
+echo "DEPENDENCIES INSTALLED SUCCESSFULLY"
 EOF
 ```
 
-Make the script executable:
+Make executable:
 
 ```bash
 chmod 700 ~/app/install-dependencies
@@ -2841,67 +3750,67 @@ Validate:
 bash -n ~/app/install-dependencies
 ```
 
-For pnpm or Yarn projects, ensure that `package.json` specifies the package manager version and Corepack is available.
-
-This guide assumes a conventional `node_modules` installation.
-
-## 21.4 Install dependencies
+## 39.2 Install dependencies
 
 ```bash
 ~/app/install-dependencies
 ```
 
-Wait until installation finishes.
+Wait for installation to finish.
 
-Do not install only production dependencies yet.
+Expected final output:
 
-TypeScript and Prisma CLI are commonly development dependencies required for building.
+```text
+DEPENDENCIES INSTALLED SUCCESSFULLY
+```
+
+Do not omit development dependencies before building.
+
+TypeScript and Prisma CLI are commonly installed as development dependencies.
+
+If Corepack is missing for a pnpm or Yarn project, install a Corepack release compatible with your Node.js version before retrying.
 
 ### ✅ CHECKPOINT
 
-- [ ] Release directory exists.
-- [ ] Correct Git commit is checked out.
-- [ ] Environment file is linked.
-- [ ] Dependencies installed successfully.
-- [ ] There are no unresolved installation errors.
+All required dependencies are installed successfully.
 
 ---
 
-# Step 22 — Configure Prisma
+# Step 40 — Configure Prisma
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-Enter the candidate release:
+Enter the prepared release:
 
 ```bash
 cd "$(cat ~/app/candidate)"
 ```
 
-## 22.1 Verify Prisma installation
+## 40.1 Verify Prisma installation
 
 ```bash
 ./node_modules/.bin/prisma -v
 ```
 
-Confirm that Prisma CLI and Prisma Client match the intended project versions.
+Verify the installed versions match the project's expected versions.
 
-## 22.2 Validate the schema
+## 40.2 Validate Prisma schema
 
 ```bash
 ./node_modules/.bin/prisma validate
 ```
 
-Expected output indicates that the schema is valid.
+Expected output indicates that the Prisma schema is valid.
 
-## 22.3 Generate Prisma Client
+## 40.3 Generate Prisma Client
 
 ```bash
 ./node_modules/.bin/prisma generate
 ```
 
-Expected output indicates that Prisma Client was generated successfully.
+Expected output indicates successful Prisma Client generation.
 
-## 22.4 Verify the database destination
+## 40.4 Verify the database destination
 
 ```bash
 node --env-file=.env -e '
@@ -2911,37 +3820,37 @@ console.log("Database name:", url.pathname);
 '
 ```
 
-For local MongoDB, expected:
+Expected for local MongoDB:
 
 ```text
 Database host: 127.0.0.1
 Database name: /my_database
 ```
 
-For Atlas, expect your actual Atlas hostname.
+For Atlas, expect the correct cluster hostname.
+
+Confirm the Prisma configuration actually uses this DATABASE_URL without a separate override.
 
 > [!CAUTION]
-> Confirm that the target is your intended new application database.
+> Continue only if this is your intended new application database.
 >
-> Stop if the connection points to an existing production database or an unfamiliar host.
+> If the database already contains important production data, stop and prepare a reviewed database change plan.
 
-## 22.5 Initialize the database
-
-For a confirmed new, empty MongoDB database:
+## 40.5 Initialize the new database
 
 ```bash
 ./node_modules/.bin/prisma db push
 ```
 
-Review any proposed changes.
+Review proposed changes.
 
-Expected output indicates that the database is synchronized with your Prisma schema.
+Expected result indicates that the database is synchronized with your Prisma schema.
 
 Do not accept unexpected data-loss warnings.
 
-### Important Prisma MongoDB rules
+## Important MongoDB Prisma rules
 
-Do not use the following relational migration commands for MongoDB:
+Do not use relational migration commands for MongoDB:
 
 ```text
 prisma migrate dev
@@ -2949,30 +3858,29 @@ prisma migrate deploy
 prisma migrate reset
 ```
 
-Avoid forcing schema changes using:
+Do not automatically use:
 
 ```text
 --accept-data-loss
 --force-reset
 ```
 
-Future schema changes require a verified backup and a separate review.
+Future database changes require a verified backup, compatibility review and planned data migration where necessary.
 
 ### ✅ CHECKPOINT
 
-- [ ] Prisma CLI is available.
-- [ ] Schema validation succeeds.
-- [ ] Prisma Client generation succeeds.
+- [ ] Prisma schema is valid.
+- [ ] Prisma Client is generated.
 - [ ] Database connection works.
-- [ ] Initial database indexes and collections are configured.
+- [ ] Initial database synchronization succeeded.
 
 ---
 
-# Step 23 — Build the application
+# Step 41 — Build the application
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-## 23.1 Create a reusable build script
+## 41.1 Create a reusable build script
 
 ```bash
 cat > ~/app/build <<'EOF'
@@ -2987,18 +3895,33 @@ cd "$(cat "$HOME/app/candidate")"
 test -r .env
 test -x ./node_modules/.bin/prisma
 
+echo "Validating Prisma schema"
+
 ./node_modules/.bin/prisma validate
+
+echo "Generating Prisma Client"
+
 ./node_modules/.bin/prisma generate
 
+echo "Building application"
+
 if [[ -f package-lock.json ]]; then
+
   npm run build
+
 elif [[ -f pnpm-lock.yaml ]]; then
+
   pnpm run build
+
 elif [[ -f yarn.lock ]]; then
+
   yarn build
+
 else
+
   echo "ERROR: No supported lockfile found"
   exit 1
+
 fi
 
 test -s ENTRY_FILE
@@ -3009,7 +3932,7 @@ echo "BUILD SUCCESSFUL"
 EOF
 ```
 
-Make it executable:
+Make executable:
 
 ```bash
 chmod 700 ~/app/build
@@ -3021,7 +3944,7 @@ Validate:
 bash -n ~/app/build
 ```
 
-## 23.2 Build
+## 41.2 Build the application
 
 ```bash
 ~/app/build
@@ -3033,7 +3956,7 @@ Expected final output:
 BUILD SUCCESSFUL
 ```
 
-## 23.3 Verify compiled files
+## 41.3 Verify compiled files
 
 ```bash
 cd "$(cat ~/app/candidate)"
@@ -3043,28 +3966,30 @@ cd "$(cat ~/app/candidate)"
 ls -lh ENTRY_FILE
 ```
 
-If the expected file is missing, inspect your compiled output:
+If your entry file is missing, inspect the build output:
 
 ```bash
 find dist -type f -name "*.js" | head -30
 ```
 
-Correct the entry path in your application configuration and deployment scripts before proceeding.
+Correct the entry path if necessary.
+
+Do not proceed with a failed build.
 
 ### ✅ CHECKPOINT
 
-- [ ] No TypeScript errors.
-- [ ] Prisma Client generated successfully.
-- [ ] Build completed.
-- [ ] Compiled production entry file exists.
+- [ ] TypeScript compilation succeeded.
+- [ ] Prisma Client generation succeeded.
+- [ ] Production entry file exists.
+- [ ] JavaScript syntax validation succeeded.
 
 ---
 
-# Step 24 — Start the application with PM2
+# Step 42 — Start the application with PM2
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-## 24.1 Create an application activation script
+## 42.1 Create the application activation script
 
 ```bash
 cat > ~/app/activate <<'EOF'
@@ -3094,7 +4019,7 @@ pm2 start "$dir/ENTRY_FILE" \
   --time \
   --restart-delay 3000
 
-echo "Application start requested"
+echo "APPLICATION START REQUESTED"
 EOF
 ```
 
@@ -3110,15 +4035,15 @@ Validate:
 bash -n ~/app/activate
 ```
 
-## 24.2 Start the application
+## 42.2 Start the prepared release
 
 ```bash
 ~/app/activate "$(cat ~/app/candidate)"
 ```
 
-Wait a few seconds.
+Wait approximately 10 seconds.
 
-Check status:
+Check PM2:
 
 ```bash
 pm2 status
@@ -3130,22 +4055,34 @@ Expected:
 my-api    online
 ```
 
-## 24.3 Check logs
+### ✅ CHECKPOINT
+
+PM2 has started your application.
+
+Continue to Step 43 to verify that it actually works.
+
+---
+
+# Step 43 — Verify the application
+
+🟢 DEPLOY — VPS Deploy
+
+## 43.1 Check application logs
 
 ```bash
-pm2 logs my-api --lines 50 --nostream
+pm2 logs my-api --lines 100 --nostream
 ```
 
 Check for:
 
-- Database connection errors
 - Missing environment variables
-- Redis connection failures
+- Database connection errors
+- Redis connection errors
 - Port conflicts
-- Unhandled exceptions
+- Application exceptions
 - Repeated restarts
 
-## 24.4 Verify listening address
+## 43.2 Check the application port
 
 ```bash
 sudo ss -ltnp | grep ':5000 '
@@ -3157,9 +4094,9 @@ Expected:
 127.0.0.1:5000
 ```
 
-If the application listens on `0.0.0.0:5000` or `[::]:5000`, correct the application listener before continuing.
+If the application listens on `0.0.0.0:5000` or `[::]:5000`, correct the Express listener before proceeding.
 
-## 24.5 Test the application locally
+## 43.3 Test the health endpoint
 
 ```bash
 curl -i --max-time 10 http://127.0.0.1:5000/HEALTH_ROUTE
@@ -3171,7 +4108,7 @@ Expected:
 HTTP/1.1 200 OK
 ```
 
-Example body:
+Example response:
 
 ```json
 {
@@ -3180,19 +4117,23 @@ Example body:
 }
 ```
 
-Wait approximately 15 seconds.
+## 43.4 Verify process stability
 
-Check PM2 again:
+Wait approximately 15 seconds.
 
 ```bash
 pm2 status
 ```
 
-Confirm that the restart count is stable.
+Confirm:
 
-## 24.6 Record the active release
+- Status remains online.
+- Restart count remains stable.
+- Memory usage is reasonable.
 
-Only after successful health checks:
+## 43.5 Record the working release
+
+Only after successful verification:
 
 ```bash
 cp ~/app/candidate ~/app/live
@@ -3206,24 +4147,22 @@ cat ~/app/live
 
 ### ✅ CHECKPOINT
 
-- [ ] Application is online.
-- [ ] Restart count is stable.
-- [ ] Application listens on localhost.
-- [ ] Health endpoint returns HTTP 200.
-- [ ] Live release path is recorded.
+Your backend is running successfully inside the VPS.
+
+It is not yet publicly exposed through Nginx.
 
 ---
 
-# Step 25 — Configure background workers
+# Step 44 — Configure BullMQ background workers
 
 ⚠️ OPTIONAL
 
-If your application does not use separate background workers, continue to Step 26.
+Skip to Step 45 if your application does not run independent background workers.
 
 <details>
-<summary>Click to expand BullMQ worker instructions</summary>
+<summary>Click to expand BullMQ worker deployment</summary>
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
 Verify Redis:
 
@@ -3237,23 +4176,27 @@ Expected:
 PONG
 ```
 
-Set the current release directory:
+Set the application directory:
 
 ```bash
 dir=$(cat ~/app/live)
 ```
 
-Set the actual compiled worker path:
+Set the actual compiled worker entry path.
+
+Example:
 
 ```bash
 worker=dist/workers/reminder.worker.js
 ```
 
-Verify the file exists:
+Verify:
 
 ```bash
 ls -lh "$dir/$worker"
 ```
+
+Do not continue if the worker file does not exist.
 
 Start the worker:
 
@@ -3266,7 +4209,7 @@ pm2 start "$dir/$worker" \
   --restart-delay 3000
 ```
 
-Check status:
+Check PM2:
 
 ```bash
 pm2 status
@@ -3287,65 +4230,69 @@ pm2 logs my-api-worker --lines 50 --nostream
 
 Verify:
 
-- Worker is connected to Redis.
-- Queue name matches the producer.
-- Queue prefix matches the producer.
-- A harmless test job completes successfully.
-- The worker does not repeatedly restart.
+- Redis connectivity
+- Correct queue name
+- Correct queue prefix
+- Successful test job execution
+- Stable restart count
 
-Implement graceful shutdown and safe job retries in your application.
+For additional workers, use unique PM2 names and their actual compiled entry files.
 
-For additional workers, use unique PM2 names and their corresponding compiled entry files.
+Implement graceful shutdown and safe retries in your worker code.
 
 ### ✅ CHECKPOINT
 
-The background worker is running and processing jobs correctly.
+The background worker is running and successfully processing jobs.
 
 </details>
 
 ---
 
-# Step 26 — Configure PM2 automatic startup
+# Step 45 — Configure PM2 automatic startup
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-PM2 must restart your application automatically when the VPS reboots.
+This step ensures your application returns automatically after a VPS reboot.
 
-## 26.1 Generate startup configuration
+## 45.1 Generate startup configuration
 
 ```bash
 pm2 startup systemd
 ```
 
-PM2 will display a generated command beginning with something similar to:
+PM2 will print a generated command beginning with something similar to:
 
 ```text
 sudo env PATH=...
 ```
 
-The command will contain your actual Node.js installation path.
+The generated command includes your actual Node.js installation path.
 
-## 26.2 Execute the generated command
+## 45.2 Copy the generated command inside Termius
 
-Copy the complete command printed by PM2.
+Select the entire generated sudo command from the Termius terminal.
 
-Confirm that it references:
+Verify it contains:
 
 ```text
 -u deploy --hp /home/deploy
 ```
 
-Paste the generated command into the VPS terminal.
+Copy it.
 
-Do not manually copy an example Node.js version from another guide.
+Paste it back into the same Termius terminal.
 
-## 26.3 Save PM2 processes
+Execute it.
+
+Do not use a Node.js path copied from another server or tutorial.
+
+## 45.3 Save running processes
 
 ```bash
 pm2 save
 ```
 
-## 26.4 Verify startup service
+## 45.4 Verify the startup service
 
 ```bash
 sudo systemctl is-enabled pm2-deploy
@@ -3357,7 +4304,7 @@ Expected:
 enabled
 ```
 
-Check saved process information:
+Verify the saved process list:
 
 ```bash
 ls -lh ~/.pm2/dump.pm2
@@ -3365,29 +4312,27 @@ ls -lh ~/.pm2/dump.pm2
 
 ### ✅ CHECKPOINT
 
-PM2 is configured to restore saved processes after reboot.
+PM2 is configured to restore application processes after reboot.
 
 ---
 
-# Step 27 — Configure log rotation
+# Step 46 — Configure PM2 log rotation
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-Without log rotation, application logs can eventually fill the server disk.
-
-Install PM2 log rotation:
+Install the PM2 log rotation module:
 
 ```bash
 pm2 install pm2-logrotate
 ```
 
-Configure maximum file size:
+Set maximum log size:
 
 ```bash
 pm2 set pm2-logrotate:max_size 10M
 ```
 
-Keep seven rotated log files:
+Keep seven rotated files:
 
 ```bash
 pm2 set pm2-logrotate:retain 7
@@ -3399,31 +4344,31 @@ Enable compression:
 pm2 set pm2-logrotate:compress true
 ```
 
-Configure daily rotation:
+Set daily rotation:
 
 ```bash
 pm2 set pm2-logrotate:rotateInterval '0 0 * * *'
 ```
 
-Check status:
+Verify:
 
 ```bash
 pm2 status
 ```
 
-Save configuration:
+Save:
 
 ```bash
 pm2 save
 ```
 
-Check disk usage:
+Check log directory size:
 
 ```bash
 du -sh ~/.pm2/logs
 ```
 
-Never log passwords, authorization headers, payment information or sensitive user data.
+Avoid logging passwords, access tokens, payment information or sensitive user data.
 
 ### ✅ CHECKPOINT
 
@@ -3431,15 +4376,15 @@ PM2 log rotation is installed and running.
 
 ---
 
-# PART 3 — DOMAIN AND HTTPS
+# PHASE 6 — DOMAIN, NGINX AND HTTPS
 
 ---
 
-# Step 28 — Install Nginx
+# Step 47 — Install Nginx
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-Update packages:
+Update package information:
 
 ```bash
 sudo apt update
@@ -3451,7 +4396,7 @@ Install Nginx:
 sudo apt install -y nginx
 ```
 
-Enable Nginx:
+Enable and start:
 
 ```bash
 sudo systemctl enable --now nginx
@@ -3494,15 +4439,17 @@ Nginx is installed and running.
 
 ---
 
-# Step 29 — Configure Nginx reverse proxy
+# Step 48 — Verify DNS propagation
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-## 29.1 Verify DNS
+Check DNS using Cloudflare's public resolver:
 
 ```bash
 dig +short A API_HOSTNAME @1.1.1.1
 ```
+
+Check DNS using Google's public resolver:
 
 ```bash
 dig +short A API_HOSTNAME @8.8.8.8
@@ -3514,19 +4461,40 @@ Both should return:
 VPS_IPV4
 ```
 
-Check IPv6:
+Check IPv6 records:
 
 ```bash
 dig +short AAAA API_HOSTNAME
 ```
 
-For this IPv4-only deployment, no result is expected.
+For this IPv4-only setup, no result is expected.
 
-If DNS is incorrect, fix it before continuing.
+If the result contains a wrong IP address:
 
-## 29.2 Create the Nginx configuration
+1. Open the DNS provider dashboard.
+2. Verify your A record.
+3. Check for conflicting records.
+4. Verify Cloudflare DNS-only mode.
+5. Wait for DNS propagation.
+6. Repeat the commands.
 
-Initially expose only the health endpoint over HTTP.
+Do not proceed with SSL issuance while DNS is incorrect.
+
+### ✅ CHECKPOINT
+
+Your API hostname resolves to the correct VPS.
+
+---
+
+# Step 49 — Configure Nginx reverse proxy
+
+🟢 DEPLOY — VPS Deploy
+
+You will initially expose only your health endpoint over HTTP.
+
+The remaining API routes will be enabled after HTTPS is working.
+
+## 49.1 Create the Nginx configuration
 
 ```bash
 sudo nano /etc/nginx/sites-available/my-api
@@ -3534,7 +4502,7 @@ sudo nano /etc/nginx/sites-available/my-api
 
 📝 FILE
 
-Paste:
+Paste the full configuration:
 
 ```nginx
 map $http_upgrade $api_connection {
@@ -3575,13 +4543,19 @@ server {
 
 Save and exit.
 
-## 29.3 Enable the application site
+This configuration assumes Nginx is the single public reverse proxy.
+
+It supports WebSocket upgrades.
+
+Adjust upload limits and timeouts according to your application's requirements.
+
+## 49.2 Enable the application site
 
 ```bash
 sudo ln -s /etc/nginx/sites-available/my-api /etc/nginx/sites-enabled/my-api
 ```
 
-## 29.4 Validate configuration
+## 49.3 Verify configuration
 
 ```bash
 sudo nginx -t
@@ -3600,21 +4574,35 @@ Only after successful validation:
 sudo systemctl reload nginx
 ```
 
-## 29.5 Test local Nginx routing
+Verify enabled sites:
+
+```bash
+ls -la /etc/nginx/sites-enabled/
+```
+
+### ✅ CHECKPOINT
+
+Nginx has successfully loaded the application configuration.
+
+---
+
+# Step 50 — Test HTTP access
+
+🟢 DEPLOY — VPS Deploy
+
+Test Node.js directly:
+
+```bash
+curl -i http://127.0.0.1:5000/HEALTH_ROUTE
+```
+
+Test Nginx routing:
 
 ```bash
 curl -i -H "Host: API_HOSTNAME" http://127.0.0.1/HEALTH_ROUTE
 ```
 
-Expected:
-
-```text
-HTTP/1.1 200 OK
-```
-
-## 29.6 Test public HTTP routing
-
-💻 LOCAL — NEW TERMINAL
+Test the public hostname from the VPS:
 
 ```bash
 curl -i --max-time 15 http://API_HOSTNAME/HEALTH_ROUTE
@@ -3626,29 +4614,38 @@ Expected:
 HTTP/1.1 200 OK
 ```
 
-You may also visit:
+The response should contain your application's health information.
+
+🌍 BROWSER OR EXTERNAL MONITOR
+
+Open:
 
 ```text
 http://API_HOSTNAME/HEALTH_ROUTE
 ```
 
-Do not submit passwords or application credentials over HTTP.
+Verify the same response from outside the VPS.
+
+A successful request originating from the VPS alone cannot verify all external firewall and routing rules.
+
+If you have another independent server saved in Termius, you can also test the public URL from that server.
+
+Do not submit credentials over HTTP.
 
 ### ✅ CHECKPOINT
 
-- [ ] DNS resolves correctly.
-- [ ] Nginx configuration is valid.
-- [ ] Nginx reaches Node.js.
-- [ ] Public health endpoint works.
-- [ ] Application routes remain restricted until HTTPS is configured.
+- [ ] Direct Node.js endpoint works.
+- [ ] Nginx routing works.
+- [ ] External public HTTP endpoint works.
+- [ ] Other application routes remain restricted until HTTPS is configured.
 
 ---
 
-# Step 30 — Install SSL certificates
+# Step 51 — Install SSL certificates
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-## 30.1 Install Certbot
+## 51.1 Install Certbot
 
 ```bash
 sudo apt install -y certbot python3-certbot-nginx
@@ -3660,31 +4657,35 @@ Verify:
 certbot --version
 ```
 
-## 30.2 Back up the working Nginx configuration
+## 51.2 Back up Nginx configuration
 
 ```bash
 sudo cp -an /etc/nginx/sites-available/my-api /root/my-api.before-tls
 ```
 
-## 30.3 Request the SSL certificate
+## 51.3 Request the SSL certificate
 
 ```bash
 sudo certbot --nginx -d API_HOSTNAME --email CERT_EMAIL --redirect
 ```
 
-Review and accept the Let's Encrypt terms when prompted.
+Review the Let's Encrypt terms.
 
-Certbot will request a certificate and configure HTTPS.
+Accept them when appropriate.
 
-Expected output indicates that the certificate was successfully obtained.
+Choose your email communication preference if prompted.
 
-## 30.4 Verify certificate installation
+Certbot will request the certificate and update Nginx.
+
+Expected output indicates successful certificate installation.
+
+## 51.4 Verify certificate
 
 ```bash
 sudo certbot certificates
 ```
 
-Validate Nginx:
+Check Nginx:
 
 ```bash
 sudo nginx -t
@@ -3696,9 +4697,7 @@ Reload:
 sudo systemctl reload nginx
 ```
 
-## 30.5 Test HTTPS
-
-💻 LOCAL
+## 51.5 Test HTTPS
 
 ```bash
 curl -i --max-time 15 https://API_HOSTNAME/HEALTH_ROUTE
@@ -3710,7 +4709,7 @@ Expected:
 HTTP/1.1 200 OK
 ```
 
-HTTP/2 200 is also valid.
+HTTP/2 200 is also acceptable.
 
 Test HTTP redirection:
 
@@ -3724,27 +4723,43 @@ Expected:
 301 Moved Permanently
 ```
 
-A permanent HTTP 308 redirect is also acceptable.
+HTTP 308 is also acceptable.
 
-## 30.6 Enable the entire API over HTTPS
+### ✅ CHECKPOINT
 
-🚀 VPS
+- [ ] SSL certificate is installed.
+- [ ] HTTPS works.
+- [ ] HTTP redirects to HTTPS.
+- [ ] No certificate validation errors.
 
-Before opening the application, verify production authentication, permissions, CORS and secure cookie settings.
+---
 
-Back up the HTTPS configuration:
+# Step 52 — Enable the complete HTTPS API
+
+🟢 DEPLOY — VPS Deploy
+
+Before exposing the entire API, confirm:
+
+- Production authentication is enabled.
+- Authorization rules are configured.
+- Required CORS settings are correct.
+- Secure cookies are configured if used.
+- Development-only endpoints are disabled.
+- Application secrets are correct.
+
+Back up the working HTTPS configuration:
 
 ```bash
 sudo cp -an /etc/nginx/sites-available/my-api /root/my-api.health-only
 ```
 
-Open the configuration:
+Open:
 
 ```bash
 sudo nano /etc/nginx/sites-available/my-api
 ```
 
-Find the following section inside the HTTPS server block:
+Find the following lines inside the server block containing the SSL certificate:
 
 ```nginx
 location / {
@@ -3760,43 +4775,71 @@ Replace those lines with:
 location / {
 ```
 
-Keep all the existing proxy settings below this line.
+Keep the existing proxy settings below this line.
 
-Keep Certbot's certificate paths, HTTPS settings and redirect configuration unchanged.
+Keep Certbot's SSL configuration, certificate paths, redirect rules and remaining braces unchanged.
+
+The completed proxy location should resemble:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:5000;
+
+    proxy_http_version 1.1;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $api_connection;
+
+    proxy_connect_timeout 10s;
+    proxy_send_timeout 90s;
+    proxy_read_timeout 90s;
+}
+```
 
 Save and exit.
 
-Validate and reload:
+Validate:
 
 ```bash
-sudo nginx -t && sudo systemctl reload nginx
+sudo nginx -t
 ```
 
-## 30.7 Test the complete API
+Only after successful validation:
 
-💻 LOCAL
+```bash
+sudo systemctl reload nginx
+```
+
+Test:
 
 ```bash
 curl -i https://API_HOSTNAME/HEALTH_ROUTE
 ```
 
-Test your actual API endpoints using your frontend, browser or API client.
+Test redirection:
 
-Verify that protected endpoints reject unauthorized requests.
+```bash
+curl -I http://API_HOSTNAME/HEALTH_ROUTE
+```
+
+Verify a separate API endpoint using your application.
+
+Confirm protected endpoints reject unauthorized requests.
 
 ### ✅ CHECKPOINT
 
-- [ ] SSL certificate is installed.
-- [ ] HTTPS works.
-- [ ] HTTP redirects to HTTPS.
-- [ ] The complete API is reachable.
-- [ ] Protected endpoints enforce authentication.
+Your entire backend API is available securely through HTTPS.
 
 ---
 
-# Step 31 — Verify automatic SSL renewal
+# Step 53 — Verify automatic SSL renewal
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
 Enable the Certbot timer:
 
@@ -3804,13 +4847,13 @@ Enable the Certbot timer:
 sudo systemctl enable --now certbot.timer
 ```
 
-Verify timer:
+Verify:
 
 ```bash
 systemctl list-timers certbot.timer
 ```
 
-Test renewal:
+Test automatic renewal:
 
 ```bash
 sudo certbot renew --dry-run
@@ -3818,74 +4861,119 @@ sudo certbot renew --dry-run
 
 Expected output indicates successful simulated renewal.
 
-Check certificates:
+Verify certificates:
 
 ```bash
 sudo certbot certificates
 ```
 
-Keep port 80 available for HTTP redirects and certificate validation.
+Keep port 80 available for redirects and HTTP validation.
 
-Configure an independent certificate-expiration alert.
+Configure an independent certificate expiry alert.
 
 ### ✅ CHECKPOINT
 
-Automatic certificate renewal is configured and the dry run succeeds.
+SSL automatic renewal is enabled and successfully tested.
 
 ---
 
-# PART 4 — PRODUCTION READINESS
+# PHASE 7 — BACKUP AND PRODUCTION VERIFICATION
 
 ---
 
-# Step 32 — Configure database backups
+# Step 54 — Test application functionality
 
-> [!CAUTION]
-> Do not accept real production data without a tested backup and recovery strategy.
+Before accepting real users, perform functional testing.
 
-First, create a harmless test record through your application.
+Use your application's normal frontend or intended client.
 
-Read it back and record its collection name and identifier.
+## 54.1 Authentication
 
-You will verify this record during the restoration test.
+- [ ] Create a test account if registration is supported.
+- [ ] Log in.
+- [ ] Verify access tokens.
+- [ ] Verify token refresh.
+- [ ] Verify unauthorized requests are rejected.
+- [ ] Verify logout.
+
+## 54.2 Database
+
+- [ ] Create a harmless test record.
+- [ ] Read the record.
+- [ ] Update the record.
+- [ ] Confirm changes are saved.
+
+Keep this test record temporarily.
+
+You will use it during the backup restoration test.
+
+Record its collection name and identifier.
+
+## 54.3 Additional features
+
+Test applicable features:
+
+- [ ] Email delivery
+- [ ] Password reset
+- [ ] File uploads
+- [ ] Payment sandbox integration
+- [ ] Webhooks
+- [ ] Redis cache
+- [ ] BullMQ jobs
+- [ ] WebSockets
+- [ ] CORS
+- [ ] Secure cookies
+
+Do not submit real financial transactions or real customer data during initial testing.
+
+### ✅ CHECKPOINT
+
+The API works beyond the basic health endpoint.
+
+---
+
+# Step 55 — Configure database backups
+
+> [!IMPORTANT]
+> Do not accept production data until your backup and recovery procedure has been tested.
 
 ## Option A — MongoDB Atlas
 
 <details>
-<summary>Click to expand Atlas backup instructions</summary>
+<summary>Click to expand Atlas backup configuration</summary>
 
 🌐 MONGODB ATLAS DASHBOARD
 
-Navigate to your cluster's Backup section.
+Open the cluster Backup section.
 
 Verify:
 
 - [ ] Backups are enabled.
-- [ ] A successful backup has completed.
-- [ ] Backup retention is configured.
-- [ ] Backup frequency matches your recovery requirements.
+- [ ] A successful backup exists.
+- [ ] Retention is configured.
+- [ ] Backup frequency meets your recovery requirements.
 - [ ] Restore permissions are available.
 
 Create an on-demand snapshot if supported.
 
-Continue to Step 33, Option A.
+Continue to Step 56, Option A.
 
 </details>
 
 ## Option B — Self-hosted MongoDB
 
 <details>
-<summary>Click to expand automated MongoDB backup instructions</summary>
+<summary>Click to expand automatic local MongoDB backup configuration</summary>
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-The following backup procedure dumps `my_database`.
+The following script backs up the `my_database` application database.
 
-It does not back up database users, Redis, uploaded files or application configuration.
+It does not include database users, uploaded files, Redis or production configuration.
 
-For a consistent backup involving related writes across multiple collections, pause writers and workers during the backup or use a suitable consistent snapshot strategy.
+For consistent backups involving related writes across collections, pause application writers and background workers during the backup or implement an appropriate consistent snapshot strategy.
 
-### B.1 Create a protected backup directory
+## 55.1 Create backup directory
 
 ```bash
 mkdir -p ~/backups
@@ -3895,7 +4983,7 @@ mkdir -p ~/backups
 chmod 700 ~/backups
 ```
 
-### B.2 Create protected backup credentials
+## 55.2 Create protected backup credentials
 
 ```bash
 touch ~/app/shared/dump.yml
@@ -3915,11 +5003,11 @@ nano ~/app/shared/dump.yml
 password: "CHANGE_ME"
 ```
 
-Replace `CHANGE_ME` with the actual `backupUser` password.
+Replace `CHANGE_ME` with the MongoDB `backupUser` password created in Step 31.
 
 Save and exit.
 
-### B.3 Create the automatic backup script
+## 55.3 Create backup script
 
 ```bash
 cat > ~/app/backup <<'EOF'
@@ -3951,7 +5039,7 @@ gzip -t "$ARCHIVE.partial"
 
 mv "$ARCHIVE.partial" "$ARCHIVE"
 
-echo "Backup completed successfully"
+echo "BACKUP COMPLETED SUCCESSFULLY"
 echo "$ARCHIVE"
 EOF
 ```
@@ -3968,7 +5056,7 @@ Validate:
 bash -n ~/app/backup
 ```
 
-### B.4 Run the first backup
+## 55.4 Run the first manual backup
 
 ```bash
 ~/app/backup
@@ -3977,18 +5065,22 @@ bash -n ~/app/backup
 Expected:
 
 ```text
-Backup completed successfully
+BACKUP COMPLETED SUCCESSFULLY
 ```
 
-Verify:
+Check backup files:
 
 ```bash
 ls -lh ~/backups
 ```
 
-Ensure the dump includes your test collection and records.
+Expected file format:
 
-### B.5 Create a systemd backup service
+```text
+my_database-20260101T120000Z.gz
+```
+
+## 55.5 Create automatic backup service
 
 ```bash
 sudo nano /etc/systemd/system/api-backup.service
@@ -4009,7 +5101,7 @@ ExecStart=/home/deploy/app/backup
 
 Save and exit.
 
-### B.6 Create a daily backup timer
+## 55.6 Create automatic backup timer
 
 ```bash
 sudo nano /etc/systemd/system/api-backup.timer
@@ -4019,7 +5111,7 @@ sudo nano /etc/systemd/system/api-backup.timer
 
 ```ini
 [Unit]
-Description=Daily Application Database Backup
+Description=Daily Application MongoDB Backup
 
 [Timer]
 OnCalendar=*-*-* 02:15:00 UTC
@@ -4031,7 +5123,7 @@ WantedBy=timers.target
 
 Save and exit.
 
-### B.7 Enable the timer
+## 55.7 Enable the backup timer
 
 ```bash
 sudo systemctl daemon-reload
@@ -4041,7 +5133,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now api-backup.timer
 ```
 
-Test the service:
+Test the backup service:
 
 ```bash
 sudo systemctl start api-backup.service
@@ -4053,7 +5145,7 @@ Check logs:
 sudo journalctl -u api-backup.service -n 30 --no-pager
 ```
 
-Verify the timer:
+Verify timer:
 
 ```bash
 systemctl list-timers api-backup.timer
@@ -4065,14 +5157,14 @@ Expected:
 A future scheduled execution time
 ```
 
-The backup now runs daily at 02:15 UTC.
+The backup runs daily at 02:15 UTC.
 
-Choose a quiet period appropriate for your application.
+Adjust the schedule to match your application's quiet period.
 
 ### ✅ CHECKPOINT
 
-- [ ] Manual backup succeeds.
-- [ ] Automatic backup service succeeds.
+- [ ] Manual backup works.
+- [ ] Automatic backup service works.
 - [ ] Backup timer is enabled.
 - [ ] Backup files exist.
 - [ ] Backup credentials are protected.
@@ -4081,55 +5173,57 @@ Choose a quiet period appropriate for your application.
 
 ---
 
-# Step 33 — Test database restoration
+# Step 56 — Test database restoration
 
-A backup is only useful if it can be restored.
+A successful backup message does not guarantee successful restoration.
+
+Always test recovery.
 
 ## Option A — MongoDB Atlas
 
 <details>
-<summary>Click to expand Atlas restore verification</summary>
+<summary>Click to expand Atlas restoration instructions</summary>
 
 🌐 MONGODB ATLAS DASHBOARD
 
-1. Open your latest successful snapshot.
-2. Restore it to a separate test cluster.
-3. Wait for restoration to finish.
-4. Connect an isolated application or database client.
-5. Verify the test record created in Step 32.
-6. Verify important collections and indexes.
-7. Record the recovery time.
+1. Select the latest successful snapshot.
+2. Choose the restore option.
+3. Restore into a separate test cluster.
+4. Wait for restoration.
+5. Verify your known test record.
+6. Verify collection counts and important indexes.
+7. Record the restoration time.
 
-Do not overwrite your production cluster during a restoration test.
+Do not overwrite your production cluster during a test.
 
-Check potential charges before creating additional Atlas resources.
+Verify potential additional charges before creating a test cluster.
 
 </details>
 
 ## Option B — Self-hosted MongoDB
 
 <details>
-<summary>Click to expand local restoration verification</summary>
+<summary>Click to expand MongoDB restoration test</summary>
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
 Prefer a separate recovery server when available.
 
-For an initial rehearsal, the following commands restore into a separate database on the same VPS.
+For an initial rehearsal, restore into a new database on the same VPS.
 
-Verify sufficient free disk space:
+Check free space:
 
 ```bash
 df -h /
 ```
 
-Find the latest completed backup:
+Select the latest completed archive:
 
 ```bash
 archive=$(ls -1t "$HOME"/backups/my_database-*.gz | head -1)
 ```
 
-Print the selected archive:
+Verify:
 
 ```bash
 echo "$archive"
@@ -4147,13 +5241,15 @@ Verify:
 echo "$drill"
 ```
 
-The database name must begin with:
+Expected:
 
 ```text
-restore_
+restore_YYYYMMDDTHHMMSSZ
 ```
 
-Run the restoration:
+The target database must begin with `restore_`.
+
+Run the restoration in the same Termius session:
 
 ```bash
 test -s "$archive" && mongorestore \
@@ -4170,9 +5266,14 @@ test -s "$archive" && mongorestore \
 
 Enter the administrator password when prompted.
 
-Expected output indicates successful document restoration with zero failed documents.
+Expected:
 
-Inspect restored collections:
+```text
+Documents restored successfully
+0 documents failed to restore
+```
+
+Inspect restored collection counts and indexes:
 
 ```bash
 mongosh "mongodb://127.0.0.1:27017/$drill?authSource=admin" \
@@ -4180,8 +5281,6 @@ mongosh "mongodb://127.0.0.1:27017/$drill?authSource=admin" \
   --eval 'for (const c of db.getCollectionNames()) print(c, db.getCollection(c).countDocuments(), db.getCollection(c).getIndexes().length)' \
   -p
 ```
-
-Verify the database contains the expected collection names, counts and indexes.
 
 Open the restored database:
 
@@ -4191,13 +5290,13 @@ mongosh "mongodb://127.0.0.1:27017/$drill?authSource=admin" -u siteAdmin -p
 
 🍃 MONGOSH
 
-Confirm the selected database:
+Verify database name:
 
 ```javascript
 db.getName()
 ```
 
-Confirm the test record from Step 32.
+Verify your known test record from Step 54.
 
 Example for a MongoDB ObjectId:
 
@@ -4207,7 +5306,7 @@ db.getCollection("COLLECTION_NAME").findOne({
 })
 ```
 
-Replace `COLLECTION_NAME` and `TEST_ID` with the actual values.
+Replace `COLLECTION_NAME` and `TEST_ID`.
 
 If your application uses string identifiers, use the appropriate string value instead of `ObjectId()`.
 
@@ -4217,130 +5316,272 @@ Exit:
 exit
 ```
 
-Never use `--drop` against your live application database during a restoration drill.
+Never use `--drop` against your production database during this rehearsal.
 
-Remove test data only after independently confirming the exact restoration database name.
+Remove the restoration database only after independently confirming the exact test database name.
 
 ### ✅ CHECKPOINT
 
-- [ ] Restoration completed successfully.
-- [ ] Zero failed documents.
+- [ ] Database restoration succeeded.
+- [ ] Zero documents failed to restore.
 - [ ] Expected collections exist.
 - [ ] Expected indexes exist.
-- [ ] The known test record was recovered.
+- [ ] Known test record was recovered.
 
 </details>
 
 ---
 
-# Step 34 — Configure off-server backups
+# Step 57 — Download backups using Termius SFTP
+
+⚠️ Applicable to self-hosted MongoDB backups.
+
+📱 TERMIUS
+
+You do not need SCP commands, PowerShell or another file transfer application.
+
+## 57.1 Open SFTP
+
+Navigate to:
+
+```text
+Termius
+→ SFTP
+→ Select Host
+→ VPS Deploy
+```
+
+Depending on your version, you may also access SFTP from the active SSH session's menu.
+
+Confirm that the remote account is:
+
+```text
+deploy
+```
+
+## 57.2 Navigate to the backup folder
+
+Remote directory:
+
+```text
+/home/deploy/backups
+```
+
+You should see files similar to:
+
+```text
+my_database-20260101T021500Z.gz
+my_database-20260102T021500Z.gz
+my_database-20260103T021500Z.gz
+```
+
+Do not download unfinished files ending with:
+
+```text
+.partial
+```
+
+## 57.3 Download the latest completed backup
+
+Select the newest completed `.gz` file.
+
+Choose:
+
+```text
+Download
+```
+
+or the equivalent file transfer action.
+
+Select a protected, encrypted location on your device.
+
+On desktop versions, you may be able to transfer files between local and remote panels.
+
+On mobile versions, choose an available secure Files destination if supported.
+
+If your Termius edition does not support local downloads, use a separate trusted SFTP backup destination or a managed encrypted backup service.
+
+## 57.4 Verify the download
+
+Confirm:
+
+- [ ] Transfer completed.
+- [ ] Correct filename.
+- [ ] Downloaded file size matches the server copy.
+- [ ] Backup is stored outside the VPS.
+- [ ] Backup is protected against unauthorized access.
+
+A second folder on the same VPS is not an off-server backup.
+
+### ✅ CHECKPOINT
+
+You have a completed backup stored outside your VPS.
+
+---
+
+# Step 58 — Configure off-server backups
 
 > [!WARNING]
-> Backups stored only on the VPS will be lost if the VPS disk fails or the server is deleted.
+> The local backup timer created in Step 55 does not automatically transfer backups outside the VPS or delete old files.
 
-## 34.1 Download a backup to your computer
-
-For self-hosted MongoDB:
-
-💻 LOCAL
-
-```bash
-mkdir -p ~/vps-backups
-```
-
-```bash
-chmod 700 ~/vps-backups
-```
-
-Download completed backups:
-
-```bash
-scp -i ~/.ssh/vps_prod 'deploy@VPS_IPV4:/home/deploy/backups/*.gz' ~/vps-backups/
-```
-
-Verify:
-
-```bash
-ls -lh ~/vps-backups
-```
-
-Store these files on an encrypted device.
-
-This manual copy provides an immediate off-server backup.
-
-## 34.2 Configure automated remote backups
-
-Choose an appropriate backup service.
+Choose an appropriate remote backup service.
 
 Examples:
 
 - Encrypted object storage
-- A separate backup VPS
+- Separate backup VPS
+- Managed database backups
 - Provider-managed backups
-- A managed database backup service
-- An encrypted remote backup repository
+- Encrypted remote backup repository
 
-Configure scheduled off-server transfers using the selected service's supported backup client.
+Configure the selected service's supported automatic backup client through your VPS Deploy Termius session where applicable.
 
-Verify that a completed remote backup exists.
+Use a restricted backup credential.
 
-Test restoring from the remote copy.
+Prefer an independent destination with versioning or protected retention.
 
-## 34.3 Recommended backup retention
+## Recommended retention policy
 
-| Frequency | Retention example |
+| Frequency | Example retention |
 |---|---|
 | Daily | 7 days |
 | Weekly | 4 weeks |
 | Monthly | 3 months |
 
-Adjust retention to your business and recovery requirements.
+Adjust retention according to your recovery and legal requirements.
 
-The local backup script in Step 32 does not automatically delete old backups.
+Verify a completed remote backup exists before deleting any local backup.
 
-Monitor disk usage and implement retention only after verifying remote backup recovery.
+Test restoration from a remote backup on an independent host.
 
-## 34.4 Back up additional data
-
-Remember to protect:
+## Additional data to protect
 
 - [ ] Production environment variables
 - [ ] Database credentials
-- [ ] MongoDB replica set keyfile
-- [ ] Uploaded files
-- [ ] Persistent application data
-- [ ] Redis persistent data if required
+- [ ] MongoDB keyfile
+- [ ] Persistent uploaded files
+- [ ] Redis persistence files if required
 - [ ] Nginx configuration
 - [ ] Deployment scripts
 - [ ] Provider recovery credentials
+- [ ] Termius SSH key recovery information
 
-Store sensitive configuration separately in encrypted storage.
+Store sensitive configuration in encrypted storage separately from application source code.
 
 ### ✅ CHECKPOINT
 
-- [ ] At least one verified backup exists outside the VPS.
-- [ ] Automatic remote backups are configured.
-- [ ] Restoration has been tested.
+- [ ] Automatic local or managed database backups work.
+- [ ] A verified backup exists outside the VPS.
+- [ ] Scheduled remote backups are configured.
 - [ ] Backup retention is defined.
-- [ ] Backup failures and disk usage are monitored.
+- [ ] Remote recovery has been tested.
+- [ ] Old backups cannot fill the VPS disk unnoticed.
 
 ---
 
-# Step 35 — Perform a complete reboot test
+# Step 59 — Configure monitoring
 
-🚀 VPS
+🟢 DEPLOY — VPS Deploy
 
-This is one of the most important deployment checks.
+## 59.1 Check server resources
 
-Perform it before inviting real users.
+```bash
+free -h
+```
 
-## 35.1 Save PM2 processes
+```bash
+df -h
+```
+
+```bash
+uptime
+```
+
+```bash
+htop
+```
+
+Press `F10` or `q` to exit htop.
+
+## 59.2 Monitor PM2
+
+```bash
+pm2 status
+```
+
+```bash
+pm2 monit
+```
+
+Press Ctrl + C to exit PM2 monitoring.
+
+## 59.3 Check failed services
+
+```bash
+systemctl --failed
+```
+
+## 59.4 Configure external uptime monitoring
+
+🌐 MONITORING DASHBOARD
+
+Use an external monitoring service capable of checking HTTPS endpoints.
+
+Configure:
+
+```text
+Monitor Type: HTTPS
+
+URL: https://API_HOSTNAME/HEALTH_ROUTE
+
+Expected Status: 200
+
+Check Interval: 1–5 minutes
+```
+
+Enable notifications for:
+
+- Application downtime
+- SSL certificate expiration
+- Slow response time
+
+Configure server monitoring for:
+
+- CPU usage
+- Memory usage
+- Disk usage
+- Repeated PM2 restarts
+- Database availability
+- Redis memory usage
+- Background job failures
+- Backup failures
+- Age of the latest off-server backup
+
+Test alert delivery.
+
+A monitor running only on the same VPS cannot report a complete VPS outage reliably.
+
+### ✅ CHECKPOINT
+
+External monitoring and alert delivery are configured.
+
+---
+
+# Step 60 — Perform a full server reboot test
+
+🟢 DEPLOY — VPS Deploy
+
+This is one of the most important steps.
+
+Perform it before accepting real production traffic.
+
+## 60.1 Save PM2 processes
 
 ```bash
 pm2 save
 ```
 
-## 35.2 Verify enabled services
+## 60.2 Verify startup services
 
 ```bash
 sudo systemctl is-enabled nginx
@@ -4368,53 +5609,79 @@ If using the local backup timer:
 sudo systemctl is-enabled api-backup.timer
 ```
 
-Each required service should report:
+Expected for required services:
 
 ```text
 enabled
 ```
 
-## 35.3 Reboot the server
+## 60.3 Reboot
 
-Confirm that your VPS provider recovery console remains accessible.
+Confirm your provider recovery console is accessible.
+
+Run:
 
 ```bash
 sudo reboot
 ```
 
-Your SSH connection will disconnect.
+Termius will disconnect.
 
-Wait until the VPS has restarted.
+This is expected.
 
-## 35.4 Reconnect
+Wait until your VPS finishes restarting.
 
-💻 LOCAL
+## 60.4 Reconnect using Termius
 
-```bash
-ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes deploy@VPS_IPV4
+📱 TERMIUS
+
+Navigate to:
+
+```text
+Hosts
+→ VPS Deploy
+→ Connect
 ```
 
-## 35.5 Verify services after reboot
+If the connection is temporarily refused during startup, wait and retry.
 
-🚀 VPS
+Do not accept an unexpected changed host fingerprint simply because the server rebooted.
 
-Check Nginx:
+Verify:
+
+```bash
+whoami
+```
+
+Expected:
+
+```text
+deploy
+```
+
+## 60.5 Check core services
 
 ```bash
 systemctl is-active nginx
 ```
 
-Check PM2 startup:
+Expected:
+
+```text
+active
+```
 
 ```bash
 systemctl is-active pm2-deploy
 ```
 
-Both should return:
+Expected:
 
 ```text
 active
 ```
+
+If PM2 startup is inactive, inspect its logs before manually starting PM2.
 
 Check failed services:
 
@@ -4422,7 +5689,7 @@ Check failed services:
 systemctl --failed
 ```
 
-Check PM2:
+## 60.6 Check application processes
 
 ```bash
 pm2 status
@@ -4434,19 +5701,35 @@ Expected:
 my-api    online
 ```
 
-If using a worker:
+If using workers:
 
 ```text
 my-api-worker    online
 ```
 
-If using self-hosted MongoDB:
+Verify logs:
+
+```bash
+pm2 logs my-api --lines 50 --nostream
+```
+
+## 60.7 Check MongoDB
+
+Only if self-hosted:
 
 ```bash
 systemctl is-active mongod
 ```
 
-If using Redis:
+Expected:
+
+```text
+active
+```
+
+## 60.8 Check Redis
+
+Only if installed:
 
 ```bash
 redis-cli ping
@@ -4458,33 +5741,23 @@ Expected:
 PONG
 ```
 
-Check firewall:
+## 60.9 Check firewall
 
 ```bash
 sudo ufw status verbose
 ```
 
-Verify listening addresses:
+Verify listening services:
 
 ```bash
 sudo ss -ltnp
 ```
 
-Check application:
+## 60.10 Check application health
 
 ```bash
 curl -i --max-time 10 http://127.0.0.1:5000/HEALTH_ROUTE
 ```
-
-Check backup timer if configured:
-
-```bash
-systemctl list-timers api-backup.timer
-```
-
-## 35.6 Verify public HTTPS access
-
-💻 LOCAL
 
 ```bash
 curl -i --max-time 15 https://API_HOSTNAME/HEALTH_ROUTE
@@ -4496,185 +5769,258 @@ Expected:
 HTTP 200
 ```
 
-Log in to your application and verify the test record created earlier still exists.
+## 60.11 Check automatic backups
 
-### ✅ CHECKPOINT
-
-The complete application stack automatically recovers after a server reboot.
-
----
-
-# Step 36 — Complete final production verification
-
-## Operating system
-
-- [ ] Ubuntu 24.04 LTS is installed.
-- [ ] Security updates are configured.
-- [ ] Disk space is sufficient.
-- [ ] Memory usage is acceptable.
-- [ ] Swap is configured if required.
-- [ ] Server time is correct.
-
-## SSH and security
-
-- [ ] Root SSH login is disabled.
-- [ ] Password-based SSH login is disabled.
-- [ ] SSH keys work.
-- [ ] Deploy user has sudo access.
-- [ ] UFW is active.
-- [ ] Fail2Ban is active.
-- [ ] Provider recovery console is available.
-
-## Application
-
-- [ ] Correct GitHub commit is deployed.
-- [ ] Dependencies installed successfully.
-- [ ] Prisma Client is generated.
-- [ ] Production build succeeded.
-- [ ] PM2 process is online.
-- [ ] Restart count is stable.
-- [ ] Environment variables are protected.
-- [ ] Application listens on localhost.
-- [ ] Health endpoint returns HTTP 200.
-
-## Database
-
-- [ ] Database authentication works.
-- [ ] Application uses a restricted database account.
-- [ ] Replica set is operational if self-hosted.
-- [ ] Database is not publicly exposed.
-- [ ] A test record can be created.
-- [ ] A test record can be read.
-- [ ] A test record can be updated.
-- [ ] A test record can be deleted.
-
-## Redis and workers
-
-- [ ] Redis responds to PING if required.
-- [ ] Redis is restricted to localhost.
-- [ ] Worker processes are online.
-- [ ] Queue jobs execute successfully.
-- [ ] Failed jobs are monitored.
-
-## Domain and SSL
-
-- [ ] DNS is correct.
-- [ ] Nginx configuration is valid.
-- [ ] HTTPS works.
-- [ ] HTTP redirects to HTTPS.
-- [ ] SSL renewal dry run succeeds.
-- [ ] WebSockets work if required.
-- [ ] Upload size limits are appropriate.
-
-## Application functionality
-
-- [ ] User registration works if applicable.
-- [ ] Login works.
-- [ ] Authentication works.
-- [ ] Protected endpoints reject unauthorized requests.
-- [ ] CORS is configured correctly.
-- [ ] Secure cookies work.
-- [ ] Email delivery works if required.
-- [ ] File uploads persist across releases.
-- [ ] Third-party integrations work.
-- [ ] Payment webhooks work if required.
-
-## Backups and monitoring
-
-- [ ] Automatic backups work.
-- [ ] Off-server backups exist.
-- [ ] Database restoration has been tested.
-- [ ] Log rotation is enabled.
-- [ ] Application uptime monitoring is enabled.
-- [ ] Disk usage monitoring is enabled.
-- [ ] Certificate expiration monitoring is enabled.
-- [ ] Backup failure alerts are configured.
-- [ ] Server reboot test succeeded.
-
-## Record deployment information
-
-🚀 VPS
+If using local backups:
 
 ```bash
-cat ~/app/live
+systemctl list-timers api-backup.timer
 ```
 
-```bash
-git -C "$(cat ~/app/live)" log -1 --oneline
-```
+## 60.12 Verify external access
 
-```bash
-date -u
-```
+🌍 BROWSER OR EXTERNAL MONITOR
 
-Record the release directory, Git commit, UTC deployment time and verification results.
-
----
-
-# 🎉 FIRST DEPLOYMENT COMPLETE
-
-Your application should now be accessible at:
-
-```text
-https://API_HOSTNAME
-```
-
-Your health endpoint should be accessible at:
+Visit:
 
 ```text
 https://API_HOSTNAME/HEALTH_ROUTE
 ```
 
-Your request flow is:
+Verify the website or API works from outside the VPS.
+
+Log in to your application.
+
+Confirm the test record created in Step 54 still exists.
+
+Remove the harmless test record through your application after completing all verification.
+
+### ✅ CHECKPOINT
+
+Your complete production stack successfully recovered after a server reboot.
+
+---
+
+# Step 61 — Complete the production checklist
+
+## Server
+
+- [ ] Ubuntu 24.04 LTS is installed.
+- [ ] Security updates are configured.
+- [ ] Server timezone is correct.
+- [ ] Available RAM is sufficient.
+- [ ] Available disk space is sufficient.
+- [ ] Swap is configured if required.
+- [ ] No unexpected failed services exist.
+
+## Termius and SSH
+
+- [ ] Termius VPS Deploy Host works.
+- [ ] SSH private key is protected.
+- [ ] SSH key recovery method exists.
+- [ ] Root SSH login is disabled.
+- [ ] SSH password authentication is disabled.
+- [ ] Deploy user has sudo access.
+- [ ] Provider recovery console works.
+- [ ] Termius SFTP works if required.
+
+## Security
+
+- [ ] Provider firewall is configured.
+- [ ] UFW is active.
+- [ ] Fail2Ban is active.
+- [ ] Only required public ports are accessible.
+- [ ] Production secrets are excluded from GitHub.
+- [ ] Environment file permissions are restricted.
+
+## Application
+
+- [ ] Correct GitHub branch is deployed.
+- [ ] Correct Git commit is deployed.
+- [ ] Dependencies installed successfully.
+- [ ] Prisma Client generated successfully.
+- [ ] TypeScript build succeeded.
+- [ ] PM2 process is online.
+- [ ] Application restart count is stable.
+- [ ] Application listens on localhost.
+- [ ] Health endpoint returns HTTP 200.
+- [ ] PM2 startup is enabled.
+- [ ] PM2 log rotation is enabled.
+
+## Database
+
+- [ ] MongoDB authentication works.
+- [ ] Application uses a restricted database account.
+- [ ] Replica set works if self-hosted.
+- [ ] Database is not publicly exposed.
+- [ ] Database read operations work.
+- [ ] Database write operations work.
+- [ ] Database updates work.
+- [ ] Database deletion works as expected.
+- [ ] Database persistence survives reboot.
+
+## Redis and BullMQ
+
+- [ ] Redis responds with PONG.
+- [ ] Redis listens only on localhost.
+- [ ] Required persistence is configured.
+- [ ] Worker processes are online.
+- [ ] Queue jobs execute successfully.
+- [ ] Failed jobs are monitored.
+
+## Nginx and HTTPS
+
+- [ ] DNS points to the VPS.
+- [ ] Nginx configuration is valid.
+- [ ] HTTPS works.
+- [ ] HTTP redirects to HTTPS.
+- [ ] SSL renewal dry run succeeds.
+- [ ] WebSockets work if used.
+- [ ] Upload size limits are appropriate.
+
+## Backup and recovery
+
+- [ ] Automatic backups work.
+- [ ] Backup files are protected.
+- [ ] Off-server backups exist.
+- [ ] Restoration has been tested.
+- [ ] Backup retention is configured.
+- [ ] Recovery credentials are available.
+- [ ] Full server reboot test succeeded.
+
+## Monitoring
+
+- [ ] External uptime monitor is active.
+- [ ] SSL expiration alerts are configured.
+- [ ] Disk usage alerts are configured.
+- [ ] Backup failure alerts are configured.
+- [ ] Application errors are monitored.
+
+## Record deployment information
+
+🟢 DEPLOY — VPS Deploy
+
+Display the live release:
+
+```bash
+cat ~/app/live
+```
+
+Display the deployed commit:
+
+```bash
+git -C "$(cat ~/app/live)" log -1 --oneline
+```
+
+Display deployment time:
+
+```bash
+date -u
+```
+
+Record the release directory, Git commit, deployment date and verification results.
+
+---
+
+# 🎉 CONGRATULATIONS — YOUR APPLICATION IS LIVE
+
+Your production API:
+
+```text
+https://API_HOSTNAME
+```
+
+Your health endpoint:
+
+```text
+https://API_HOSTNAME/HEALTH_ROUTE
+```
+
+Your deployment architecture:
 
 ```text
 Internet
-   ↓
+    ↓
 HTTPS
-   ↓
+    ↓
 Nginx
-   ↓
+    ↓
 PM2
-   ↓
-Node.js Application
-   ↓
-MongoDB / Redis
+    ↓
+Node.js + Express + TypeScript
+    ↓
+Prisma
+    ↓
+MongoDB
+```
+
+Optional services:
+
+```text
+Redis
+    ↓
+BullMQ
+    ↓
+Background Workers
+```
+
+Your regular server management connection:
+
+```text
+Termius
+→ Hosts
+→ VPS Deploy
+→ Connect
 ```
 
 > [!IMPORTANT]
 > STOP HERE.
 >
-> Your initial deployment is complete once every applicable checkpoint has passed.
+> Your initial deployment is complete once all applicable checks have passed.
 >
-> Do not execute the following maintenance sections during a successful first deployment.
+> Do not execute the following sections during a successful first deployment.
 >
-> Continue below only when deploying future updates, performing maintenance or resolving a specific problem.
+> The remaining sections are for future updates, maintenance, recovery and troubleshooting.
 
 ---
 
-# PART 5 — FUTURE UPDATES AND MAINTENANCE
+# PHASE 8 — FUTURE UPDATES AND MAINTENANCE
 
 ---
 
-# Step 37 — Deploy new application updates
+# Step 62 — Deploy future GitHub updates
 
-Use this procedure whenever you intentionally want to deploy a new GitHub commit.
+Use this procedure whenever you intentionally deploy a new GitHub commit.
 
-This procedure prepares a separate release before replacing the running application.
+You do not need to repeat the complete server installation.
 
-A brief interruption occurs during process replacement.
+This procedure creates a separate release before replacing the currently running application.
 
-## 37.1 Connect to the VPS
+A brief interruption occurs during application replacement.
 
-💻 LOCAL
+## 62.1 Connect using Termius
 
-```bash
-ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes deploy@VPS_IPV4
+📱 TERMIUS
+
+```text
+Hosts
+→ VPS Deploy
+→ Connect
 ```
 
-## 37.2 Verify the current deployment
+Verify:
 
-🚀 VPS
+```bash
+whoami
+```
+
+Expected:
+
+```text
+deploy
+```
+
+## 62.2 Verify current deployment
 
 ```bash
 pm2 status
@@ -4688,7 +6034,7 @@ cat ~/app/live
 git -C "$(cat ~/app/live)" log -1 --oneline
 ```
 
-Check available resources:
+Check resources:
 
 ```bash
 free -h
@@ -4698,7 +6044,7 @@ free -h
 df -h /
 ```
 
-## 37.3 Back up before deployment
+## 62.3 Create a backup
 
 For self-hosted MongoDB:
 
@@ -4706,37 +6052,49 @@ For self-hosted MongoDB:
 ~/app/backup
 ```
 
+Verify:
+
+```bash
+ls -lht ~/backups | head
+```
+
 For Atlas, verify the latest snapshot or create an on-demand snapshot.
 
-If environment variables will change, preserve the previous values in your password manager.
+If environment variables are changing, preserve the previous values securely.
 
-## 37.4 Prepare the new release
+## 62.4 Prepare the new release
 
 ```bash
 ~/app/prepare
 ```
 
-Enter the new release:
+Enter the candidate release:
 
 ```bash
 cd "$(cat ~/app/candidate)"
 ```
 
-Verify the Git commit:
+Check commit:
 
 ```bash
 git log -1 --oneline
 ```
 
-Stop if this is not the intended commit.
+Confirm it matches the intended GitHub commit.
 
-## 37.5 Install dependencies
+## 62.5 Install dependencies
 
 ```bash
 ~/app/install-dependencies
 ```
 
-## 37.6 Build the new release
+Expected:
+
+```text
+DEPENDENCIES INSTALLED SUCCESSFULLY
+```
+
+## 62.6 Build the release
 
 ```bash
 ~/app/build
@@ -4748,28 +6106,33 @@ Expected:
 BUILD SUCCESSFUL
 ```
 
-## 37.7 Review database schema changes
+If installation or build fails, stop.
 
-Inspect changes between the live and candidate Prisma schemas:
+Your previous application should still be running.
+
+## 62.7 Review database changes
+
+Compare the live and candidate Prisma schemas:
 
 ```bash
 diff -u "$(cat ~/app/live)/prisma/schema.prisma" "$(cat ~/app/candidate)/prisma/schema.prisma"
 ```
 
-A difference causes `diff` to return status 1. This is expected when the schema has changed.
+A difference produces exit status 1. This is expected when files differ.
 
-If there are no relevant database changes, skip database synchronization.
+If no relevant database changes exist, skip database synchronization.
 
 If database changes are required:
 
-1. Verify the backup.
-2. Review the new schema.
-3. Check compatibility with the previous application release.
+1. Verify your backup.
+2. Review changes.
+3. Confirm compatibility with the previous release.
 4. Check existing data for conflicts.
-5. Test changes in a separate environment.
-6. Pause writes if necessary.
+5. Test in a separate environment.
+6. Pause application writes if necessary.
+7. Prepare a recovery plan.
 
-Only after completing that review:
+Only after this review:
 
 ```bash
 cd "$(cat ~/app/candidate)"
@@ -4779,9 +6142,9 @@ cd "$(cat ~/app/candidate)"
 ./node_modules/.bin/prisma db push
 ```
 
-Never automatically approve data-loss warnings.
+Never automatically accept unexpected data-loss warnings.
 
-## 37.8 Save the previous release
+## 62.8 Save the previous release path
 
 ```bash
 cp ~/app/live ~/app/previous
@@ -4793,13 +6156,13 @@ Verify:
 cat ~/app/previous
 ```
 
-## 37.9 Activate the new release
+## 62.9 Activate the new release
 
 ```bash
 ~/app/activate "$(cat ~/app/candidate)"
 ```
 
-## 37.10 Verify the new release
+## 62.10 Verify the new release
 
 ```bash
 pm2 status
@@ -4817,25 +6180,29 @@ curl -i --max-time 10 http://127.0.0.1:5000/HEALTH_ROUTE
 curl -i --max-time 15 https://API_HOSTNAME/HEALTH_ROUTE
 ```
 
-Verify an actual database-backed operation.
+Test an actual database-backed application operation.
 
-If verification fails, follow Step 38.
+If verification fails, proceed to Step 63.
 
-## 37.11 Update background workers
+## 62.11 Update background workers
 
-Only if your application uses workers.
+Only if your application uses separate workers.
 
-Drain active jobs safely before replacing the worker.
+Drain active jobs safely before replacing workers.
+
+Set the new release directory:
 
 ```bash
 dir=$(cat ~/app/candidate)
 ```
 
+Set your actual worker path:
+
 ```bash
 worker=dist/workers/reminder.worker.js
 ```
 
-Verify the new worker exists:
+Verify the worker exists:
 
 ```bash
 test -s "$dir/$worker" && echo "Worker file exists"
@@ -4859,12 +6226,14 @@ pm2 start "$dir/$worker" \
 Verify:
 
 ```bash
-pm2 logs my-api-worker --lines 30 --nostream
+pm2 logs my-api-worker --lines 50 --nostream
 ```
 
-## 37.12 Record the successful release
+Confirm a harmless job executes successfully.
 
-Only after every required application and worker check succeeds:
+## 62.12 Record the successful release
+
+Only after every applicable check succeeds:
 
 ```bash
 cp ~/app/candidate ~/app/live
@@ -4880,22 +6249,35 @@ Verify:
 cat ~/app/live
 ```
 
+```bash
+pm2 status
+```
+
 ### ✅ UPDATE COMPLETE
 
-Your new release is running.
+Your latest GitHub code is deployed.
 
 Keep the previous release available for rollback.
 
 ---
 
-# Step 38 — Roll back a failed deployment
+# Step 63 — Roll back a failed deployment
 
-> [!WARNING]
-> Use this section only when a new deployment has failed.
+❌ RECOVERY ONLY
 
-🚀 VPS
+Use this section only if a new deployment has failed.
 
-## 38.1 Inspect the previous release
+## 63.1 Connect to the VPS
+
+📱 TERMIUS
+
+```text
+Hosts
+→ VPS Deploy
+→ Connect
+```
+
+## 63.2 Verify previous release
 
 ```bash
 cat ~/app/previous
@@ -4905,35 +6287,35 @@ cat ~/app/previous
 git -C "$(cat ~/app/previous)" log -1 --oneline
 ```
 
-Verify that this is the intended previous working version.
+Confirm that this is the intended previous working release.
 
-## 38.2 Verify database compatibility
+## 63.3 Check database compatibility
 
 Before rolling back:
 
-- Confirm the previous release supports the current database schema.
-- Restore compatible environment values if they changed.
-- Check that any new database modifications are backward compatible.
-- Pause writes if recovery requires it.
+- Confirm previous application code supports the current database schema.
+- Restore compatible environment variables if needed.
+- Verify compatibility with any recent data modifications.
+- Pause writes if database recovery requires it.
 
-Reverting application code does not automatically undo database changes.
+Rolling back application code does not reverse database changes.
 
-Do not restore a database backup over live production data without an approved recovery plan.
+Do not overwrite live production data with a backup without a reviewed recovery procedure.
 
-## 38.3 Activate the previous application
+## 63.4 Activate the previous release
 
 ```bash
 ~/app/activate "$(cat ~/app/previous)"
 ```
 
-## 38.4 Verify recovery
+## 63.5 Verify recovery
 
 ```bash
 pm2 status
 ```
 
 ```bash
-pm2 logs my-api --lines 50 --nostream
+pm2 logs my-api --lines 100 --nostream
 ```
 
 ```bash
@@ -4944,17 +6326,19 @@ curl -i http://127.0.0.1:5000/HEALTH_ROUTE
 curl -i https://API_HOSTNAME/HEALTH_ROUTE
 ```
 
-## 38.5 Restore matching workers
+## 63.6 Restore matching workers
 
-If workers are used, follow the worker replacement procedure from Step 37 using:
+If using background workers, repeat the worker replacement procedure from Step 62 using:
 
 ```bash
 dir=$(cat ~/app/previous)
 ```
 
-Verify worker execution.
+Verify worker operation.
 
-## 38.6 Save the restored release
+## 63.7 Save the recovered release
+
+Only after successful verification:
 
 ```bash
 cp ~/app/previous ~/app/live
@@ -4966,21 +6350,31 @@ pm2 save
 
 ### ✅ ROLLBACK COMPLETE
 
-Confirm that the application and database-backed features are functioning correctly.
+The previous application release is running again.
 
 ---
 
-# Step 39 — Update environment variables
+# Step 64 — Update environment variables
 
-🚀 VPS
+📱 TERMIUS
 
-Preserve previous values securely in your password manager.
+Connect:
 
-Edit the shared environment file:
+```text
+Hosts
+→ VPS Deploy
+→ Connect
+```
+
+Preserve previous environment values in your password manager.
+
+Open:
 
 ```bash
 nano ~/app/shared/.env
 ```
+
+Edit the required variables.
 
 Save and exit.
 
@@ -4990,23 +6384,23 @@ Verify permissions:
 chmod 600 ~/app/shared/.env
 ```
 
-Check for obvious placeholders:
+Check for unfinished values:
 
 ```bash
 if grep -q 'CHANGE_ME' ~/app/shared/.env; then
-  echo "ERROR: Unfinished environment configuration"
+  echo "ERROR: Unfinished configuration"
 else
   echo "No known placeholders found"
 fi
 ```
 
-Restart the application:
+Restart the API:
 
 ```bash
 pm2 restart my-api
 ```
 
-If a worker exists:
+If using workers:
 
 ```bash
 pm2 restart my-api-worker
@@ -5026,19 +6420,338 @@ pm2 logs my-api --lines 50 --nostream
 curl -i https://API_HOSTNAME/HEALTH_ROUTE
 ```
 
-Save the PM2 process list:
+Save PM2 configuration:
 
 ```bash
 pm2 save
 ```
 
-For variables used during compilation or frontend builds, create a new application release instead of relying only on a restart.
+If the modified settings are read during compilation, perform a complete new application build using Step 62.
 
 ---
 
-# Step 40 — Maintain the server
+# Step 65 — Manage files using Termius SFTP
+
+📱 TERMIUS
+
+Open:
+
+```text
+Termius
+→ SFTP
+→ VPS Deploy
+```
+
+## Important server directories
+
+| Directory | Purpose |
+|---|---|
+| `/home/deploy/` | Deployment user home |
+| `/home/deploy/app/` | Main application directory |
+| `/home/deploy/app/source/` | Git repository |
+| `/home/deploy/app/releases/` | Application releases |
+| `/home/deploy/app/shared/` | Persistent configuration |
+| `/home/deploy/backups/` | MongoDB backups |
+| `/home/deploy/.pm2/logs/` | PM2 application logs |
+| `/etc/nginx/sites-available/` | Nginx configuration |
+| `/var/log/nginx/` | Nginx logs |
+| `/var/log/mongodb/` | MongoDB logs |
+
+Some system directories require elevated privileges.
+
+Termius SFTP normally uses the permissions of the connected deployment user.
+
+Use `sudo nano` through the SSH terminal to edit protected system configuration files.
+
+Do not weaken system file permissions simply to make SFTP editing easier.
+
+## Download application logs
+
+Navigate to:
+
+```text
+/home/deploy/.pm2/logs/
+```
+
+Select the required log file.
+
+Download it using the available transfer action.
+
+Redact credentials and sensitive data before sharing.
+
+## Upload persistent application files
+
+If your project requires persistent uploads, create a dedicated directory:
+
+```bash
+install -d -m 700 ~/app/shared/uploads
+```
+
+Configure your application to use:
+
+```text
+/home/deploy/app/shared/uploads
+```
+
+Then upload files through Termius SFTP into that directory.
+
+Avoid storing persistent uploads inside release directories.
+
+## Important SFTP rules
+
+- Never upload your local `node_modules` directory.
+- Never upload private SSH keys unnecessarily.
+- Never overwrite production environment files without a recovery copy.
+- Never edit compiled production code manually as a normal deployment method.
+- Deploy application changes through GitHub and the release procedure.
+- Never use `chmod 777` to resolve SFTP permissions.
+
+---
+
+# Step 66 — Create reusable Termius Snippets
+
+📱 TERMIUS
+
+Termius Snippets allow you to save frequently used commands.
+
+Navigate to:
+
+```text
+Termius
+→ Snippets
+→ New Snippet
+```
+
+Depending on the app version, Snippets may appear inside the terminal toolbar or vault.
+
+Create the following snippets individually.
+
+Avoid storing sensitive values in snippets.
+
+## Snippet 01 — Server Status
+
+Name:
+
+```text
+Production - Server Status
+```
+
+Command:
+
+```bash
+echo "=== SERVER UPTIME ==="
+uptime
+
+echo "=== MEMORY ==="
+free -h
+
+echo "=== DISK ==="
+df -h /
+
+echo "=== PM2 ==="
+pm2 status
+
+echo "=== FAILED SERVICES ==="
+systemctl --failed
+```
+
+## Snippet 02 — API Logs
+
+Name:
+
+```text
+Production - API Logs
+```
+
+Command:
+
+```bash
+pm2 logs my-api --lines 100 --nostream
+```
+
+## Snippet 03 — Live API Logs
+
+Name:
+
+```text
+Production - Live API Logs
+```
+
+Command:
+
+```bash
+pm2 logs my-api
+```
+
+Press Ctrl + C to exit live logs.
+
+## Snippet 04 — Worker Logs
+
+Name:
+
+```text
+Production - Worker Logs
+```
+
+Command:
+
+```bash
+pm2 logs my-api-worker --lines 100 --nostream
+```
+
+Create this only if a worker exists.
+
+## Snippet 05 — API Health Check
+
+Name:
+
+```text
+Production - API Health
+```
+
+Command:
+
+```bash
+curl -i --max-time 10 http://127.0.0.1:5000/HEALTH_ROUTE
+```
+
+## Snippet 06 — Public HTTPS Check
+
+Name:
+
+```text
+Production - HTTPS Check
+```
+
+Command:
+
+```bash
+curl -i --max-time 15 https://API_HOSTNAME/HEALTH_ROUTE
+```
+
+## Snippet 07 — Nginx Status
+
+Name:
+
+```text
+Production - Nginx Status
+```
+
+Command:
+
+```bash
+sudo nginx -t
+sudo systemctl status nginx --no-pager
+```
+
+## Snippet 08 — Current Release
+
+Name:
+
+```text
+Production - Current Release
+```
+
+Command:
+
+```bash
+cat ~/app/live
+git -C "$(cat ~/app/live)" log -1 --oneline
+```
+
+## Snippet 09 — Backup Status
+
+Name:
+
+```text
+Production - Backup Status
+```
+
+Command:
+
+```bash
+ls -lht ~/backups | head
+systemctl list-timers api-backup.timer
+```
+
+For self-hosted MongoDB only.
+
+## Snippet 10 — Security Status
+
+Name:
+
+```text
+Production - Security Status
+```
+
+Command:
+
+```bash
+sudo ufw status verbose
+sudo fail2ban-client status sshd
+sudo ss -ltnp
+```
+
+## Snippet 11 — Prepare New Release
+
+Name:
+
+```text
+Production - Prepare Release
+```
+
+Command:
+
+```bash
+~/app/prepare && cd "$(cat ~/app/candidate)" && git log -1 --oneline
+```
+
+Verify the commit before executing the next snippet.
+
+## Snippet 12 — Install and Build
+
+Name:
+
+```text
+Production - Install and Build
+```
+
+Command:
+
+```bash
+~/app/install-dependencies && ~/app/build
+```
+
+Use this only after verifying the candidate commit.
+
+## Snippet safety
+
+Avoid creating one-click snippets that automatically:
+
+- Delete releases.
+- Reset databases.
+- Accept database data loss.
+- Disable firewalls.
+- Replace SSH configuration.
+- Restore production databases.
+- Deploy unreviewed code.
+- Reboot the server.
+
+Keep high-impact operations as deliberate, separately verified actions.
+
+---
+
+# Step 67 — Maintain the server
 
 ## Daily checks
+
+Connect using:
+
+```text
+Termius → VPS Deploy
+```
+
+Run:
 
 ```bash
 pm2 status
@@ -5056,7 +6769,7 @@ free -h
 systemctl --failed
 ```
 
-For self-hosted MongoDB:
+For local database backups:
 
 ```bash
 ls -lht ~/backups | head
@@ -5064,7 +6777,7 @@ ls -lht ~/backups | head
 
 ## Weekly checks
 
-Review available Ubuntu updates:
+Review Ubuntu updates:
 
 ```bash
 sudo apt update
@@ -5074,49 +6787,56 @@ sudo apt update
 apt list --upgradable
 ```
 
-Review PM2 logs:
+Review logs:
 
 ```bash
 pm2 logs --lines 100 --nostream
 ```
 
-Review failed SSH attempts:
+Review Fail2Ban:
 
 ```bash
 sudo fail2ban-client status sshd
 ```
 
-Review application release storage:
+Review release disk usage:
 
 ```bash
 du -sh ~/app/releases/*
 ```
 
-List Git worktrees:
+Review release worktrees:
 
 ```bash
 git -C ~/app/source worktree list
 ```
 
-Retain the current live release and at least one verified rollback release.
+Preserve:
 
-Only remove old release directories after checking they are unused by every application and worker.
+- Current live release
+- Previous known working release
+- Any release used by background workers
+- Any release required for recovery
+
+Retire unused releases only after verifying all process paths and persistent data.
 
 ## Monthly checks
 
-- [ ] Review Ubuntu security updates.
-- [ ] Review Node.js support status.
-- [ ] Review application dependency vulnerabilities.
-- [ ] Review backup retention.
-- [ ] Perform a restore test.
-- [ ] Verify SSL renewal.
-- [ ] Review disk usage.
-- [ ] Review access permissions.
+- [ ] Review Ubuntu updates.
+- [ ] Review Node.js security support.
+- [ ] Review npm dependency vulnerabilities.
+- [ ] Review MongoDB updates.
+- [ ] Review Redis updates.
+- [ ] Review PM2 updates.
+- [ ] Test backup restoration.
+- [ ] Verify certificate renewal.
 - [ ] Review SSH keys.
+- [ ] Review Termius account security.
 - [ ] Test monitoring alerts.
-- [ ] Confirm recovery credentials are available.
+- [ ] Verify recovery credentials.
+- [ ] Review server capacity.
 
-## Applying Ubuntu upgrades
+## Updating Ubuntu
 
 Schedule a maintenance window.
 
@@ -5128,86 +6848,118 @@ sudo apt update
 sudo apt upgrade
 ```
 
-Review changes before accepting.
+Review proposed changes before confirming.
 
-Check whether reboot is required:
+Check for reboot requirement:
 
 ```bash
 if [ -f /var/run/reboot-required ]; then
-  echo "Reboot required"
+  echo "REBOOT REQUIRED"
+else
+  echo "NO REBOOT REQUIRED"
 fi
 ```
 
-If a reboot is required, follow Step 35.
+If a reboot is required, follow Step 60.
 
-## Upgrading Node.js
+## Updating Node.js
 
-Before upgrading Node.js:
+Before changing Node.js versions:
 
-1. Confirm application compatibility.
+1. Confirm project compatibility.
 2. Confirm Prisma compatibility.
-3. Verify dependency compatibility.
-4. Test the target version outside production.
-5. Preserve the existing working version.
-6. Install the supported Node.js version with NVM.
-7. Reinstall PM2 under the selected Node.js version.
+3. Test the target version outside production.
+4. Preserve your working release.
+5. Preserve the existing Node.js installation.
+6. Install the selected supported Node.js version using NVM.
+7. Reinstall PM2 for the new Node.js version.
 8. Rebuild application dependencies.
 9. Regenerate PM2 startup configuration.
-10. Repeat the complete reboot test.
+10. Perform the complete reboot test.
 
-Changing the Node.js installation path can break the existing PM2 startup service.
+Changing the Node.js installation path may break an existing PM2 startup service.
 
 ---
 
-# Step 41 — Useful commands
+# Step 68 — Useful commands
 
-These are reference commands.
+These commands are a reference.
 
-Run only the command needed for your current task.
+Do not run every command sequentially.
 
-## SSH
+## General server commands
 
-Connect:
+Current user:
 
 ```bash
-ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes deploy@VPS_IPV4
+whoami
 ```
 
-Disconnect:
+Current directory:
+
+```bash
+pwd
+```
+
+Return home:
+
+```bash
+cd ~
+```
+
+List files:
+
+```bash
+ls -la
+```
+
+Clear terminal:
+
+```bash
+clear
+```
+
+Disconnect from Termius SSH session:
 
 ```bash
 exit
 ```
 
-## Application
+## Application commands
 
-Current release:
-
-```bash
-cat ~/app/live
-```
-
-Previous release:
-
-```bash
-cat ~/app/previous
-```
-
-Current commit:
-
-```bash
-git -C "$(cat ~/app/live)" log -1 --oneline
-```
-
-Enter the live application directory:
+Enter live release:
 
 ```bash
 cd "$(cat ~/app/live)"
 ```
 
-## PM2
+Enter candidate release:
 
-View running processes:
+```bash
+cd "$(cat ~/app/candidate)"
+```
+
+View current release:
+
+```bash
+cat ~/app/live
+```
+
+View previous release:
+
+```bash
+cat ~/app/previous
+```
+
+View active Git commit:
+
+```bash
+git -C "$(cat ~/app/live)" log -1 --oneline
+```
+
+## PM2 commands
+
+View processes:
 
 ```bash
 pm2 status
@@ -5219,19 +6971,19 @@ View application details:
 pm2 describe my-api
 ```
 
-View live logs:
+View live application logs:
 
 ```bash
 pm2 logs my-api
 ```
 
-View recent logs:
+View recent application logs:
 
 ```bash
 pm2 logs my-api --lines 100 --nostream
 ```
 
-Monitor processes:
+Monitor application resources:
 
 ```bash
 pm2 monit
@@ -5249,21 +7001,21 @@ Stop application:
 pm2 stop my-api
 ```
 
-Start a previously stopped application:
+Start previously stopped application:
 
 ```bash
 pm2 start my-api
 ```
 
-Save processes:
+Save process list:
 
 ```bash
 pm2 save
 ```
 
-## Nginx
+## Nginx commands
 
-Check status:
+Check Nginx:
 
 ```bash
 sudo systemctl status nginx --no-pager
@@ -5275,10 +7027,16 @@ Validate configuration:
 sudo nginx -t
 ```
 
-Reload safely:
+Safely reload:
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
+```
+
+Edit application configuration:
+
+```bash
+sudo nano /etc/nginx/sites-available/my-api
 ```
 
 View error logs:
@@ -5293,7 +7051,7 @@ View live access logs:
 sudo tail -f /var/log/nginx/access.log
 ```
 
-## MongoDB
+## MongoDB commands
 
 Check status:
 
@@ -5307,13 +7065,15 @@ View logs:
 sudo journalctl -u mongod -n 100 --no-pager
 ```
 
-Connect as administrator:
+Open administrator shell:
 
 ```bash
 mongosh --host 127.0.0.1 -u siteAdmin --authenticationDatabase admin -p
 ```
 
-Inside MongoDB, check replica status:
+Inside MongoDB:
+
+Check replica status:
 
 ```javascript
 rs.status()
@@ -5343,15 +7103,15 @@ List collections:
 show collections
 ```
 
-Exit:
+Exit MongoDB:
 
 ```javascript
 exit
 ```
 
-## Redis
+## Redis commands
 
-Test connection:
+Test connectivity:
 
 ```bash
 redis-cli ping
@@ -5369,13 +7129,13 @@ Check persistence:
 redis-cli INFO persistence
 ```
 
-Check server status:
+Check service:
 
 ```bash
 sudo systemctl status redis-server --no-pager
 ```
 
-## SSL
+## SSL commands
 
 List certificates:
 
@@ -5395,7 +7155,7 @@ Check renewal timer:
 systemctl list-timers certbot.timer
 ```
 
-## Firewall
+## Firewall commands
 
 View rules:
 
@@ -5403,13 +7163,13 @@ View rules:
 sudo ufw status numbered
 ```
 
-Check Fail2Ban:
+Check SSH jail:
 
 ```bash
 sudo fail2ban-client status sshd
 ```
 
-## Server resources
+## Server resource commands
 
 Memory:
 
@@ -5429,33 +7189,33 @@ CPU and processes:
 htop
 ```
 
-Server uptime:
+Uptime:
 
 ```bash
 uptime
 ```
 
-Open listening ports:
+Listening ports:
 
 ```bash
 sudo ss -ltnp
 ```
 
-System failures:
+Failed services:
 
 ```bash
 systemctl --failed
 ```
 
-Largest application directories:
+Application storage:
 
 ```bash
 du -h --max-depth=1 ~/app | sort -h
 ```
 
-## Backups
+## Backup commands
 
-Create manual backup:
+Create a backup:
 
 ```bash
 ~/app/backup
@@ -5467,13 +7227,13 @@ List backups:
 ls -lht ~/backups
 ```
 
-Check timer:
+Check backup timer:
 
 ```bash
 systemctl list-timers api-backup.timer
 ```
 
-Check latest backup service logs:
+View backup logs:
 
 ```bash
 sudo journalctl -u api-backup.service -n 50 --no-pager
@@ -5481,11 +7241,30 @@ sudo journalctl -u api-backup.service -n 50 --no-pager
 
 ---
 
-# Step 42 — Troubleshooting
+# Step 69 — Troubleshooting
 
-## Problem 1 — SSH connection refused or timed out
+## Problem 01 — Termius connection timed out
 
-Use the provider recovery console.
+Check the saved Host:
+
+```text
+Address: VPS_IPV4
+Port: 22
+Protocol: SSH
+Username: deploy
+Key: VPS Production
+```
+
+Verify:
+
+- Correct VPS IP.
+- Server is running.
+- Provider firewall allows your current public IP.
+- UFW allows port 22.
+- Your network permits outbound SSH.
+- Fail2Ban has not temporarily blocked your IP.
+
+Use the provider recovery console if no SSH connection is available.
 
 Check SSH:
 
@@ -5505,53 +7284,28 @@ Check firewall:
 sudo ufw status verbose
 ```
 
-Confirm:
-
-- Correct VPS IP
-- Correct SSH port
-- Correct provider firewall
-- Correct SSH private key
-- Correct administrator source IP
-
-If SSH hardening in Step 09 caused the failure, use the original root session or provider console.
-
-Recovery only:
-
-```bash
-sudo mv /etc/ssh/sshd_config.d/00-production.conf /root/production.conf.disabled
-```
-
-```bash
-sudo sshd -t && sudo systemctl reload ssh
-```
-
-Restore the SSH firewall allowance if necessary:
-
-```bash
-sudo ufw allow 22/tcp
-```
-
-Test a new deploy login before reapplying SSH hardening.
-
 ---
 
-## Problem 2 — Permission denied (publickey)
+## Problem 02 — Termius reports Permission Denied
 
-💻 LOCAL
+Verify:
 
-```bash
-ssh -v -i ~/.ssh/vps_prod -o IdentitiesOnly=yes deploy@VPS_IPV4
+```text
+Host: VPS Deploy
+Username: deploy
+Key: VPS Production
+Password: Empty
 ```
 
-Verify the public key installed on the server.
+Confirm you selected the correct key from Termius Keychain.
 
-Using the recovery console, check:
+If another administrator session is available, inspect:
 
 ```bash
 sudo ls -la /home/deploy/.ssh
 ```
 
-Correct ownership if necessary:
+Correct permissions if required:
 
 ```bash
 sudo chown -R deploy:deploy /home/deploy/.ssh
@@ -5565,35 +7319,141 @@ sudo chmod 700 /home/deploy/.ssh
 sudo chmod 600 /home/deploy/.ssh/authorized_keys
 ```
 
+Verify the authorized public key:
+
+```bash
+sudo ssh-keygen -lf /home/deploy/.ssh/authorized_keys
+```
+
+Compare it with the intended Termius key.
+
 ---
 
-## Problem 3 — GitHub repository permission denied
+## Problem 03 — Locked out after SSH hardening
 
-🚀 VPS
+❌ RECOVERY ONLY
+
+Use the original administrator session or trusted VPS provider recovery console.
+
+Move the new configuration aside:
+
+```bash
+sudo mv /etc/ssh/sshd_config.d/00-production.conf /root/production.conf.disabled
+```
+
+Validate and reload:
+
+```bash
+sudo sshd -t && sudo systemctl reload ssh
+```
+
+Restore the SSH firewall allowance if required:
+
+```bash
+sudo ufw allow 22/tcp
+```
+
+Test a fresh Termius VPS Deploy connection.
+
+Resolve the underlying key authentication problem before reapplying SSH hardening.
+
+---
+
+## Problem 04 — Termius shows a changed host fingerprint
+
+Do not automatically accept the new fingerprint.
+
+Possible causes:
+
+- VPS was rebuilt.
+- Public IP was reassigned.
+- Server host keys changed.
+- You are connecting to an unintended server.
+- The connection is being intercepted.
+
+Verify the fingerprint through your provider's trusted console.
+
+Update Termius Known Hosts only after confirming the new server identity.
+
+---
+
+## Problem 05 — Termius disconnects during deployment
+
+Reconnect:
+
+```text
+Termius
+→ Hosts
+→ VPS Deploy
+→ Connect
+```
+
+Verify:
+
+```bash
+whoami
+```
+
+Check whether the application is running:
+
+```bash
+pm2 status
+```
+
+Check the latest candidate:
+
+```bash
+cat ~/app/candidate
+```
+
+Return to the candidate directory:
+
+```bash
+cd "$(cat ~/app/candidate)"
+```
+
+Verify its commit:
+
+```bash
+git log -1 --oneline
+```
+
+Determine the last successfully completed step.
+
+Do not blindly repeat database initialization, user creation, key generation or schema changes.
+
+For long-running administrative tasks, consider using a persistent terminal session manager such as tmux.
+
+---
+
+## Problem 06 — GitHub permission denied
+
+Check GitHub access:
 
 ```bash
 git ls-remote github-api:REPO_SLUG.git
 ```
 
-Verify:
-
-- Correct repository name
-- Correct deploy key
-- Correct SSH configuration
-- Public key added to the intended repository
-- Private key permissions
-
-Inspect:
+Inspect SSH directory:
 
 ```bash
 ls -la ~/.ssh
 ```
 
-Never disable GitHub host verification to bypass an SSH error.
+Verify:
+
+- Correct deployment SSH public key.
+- Correct GitHub repository.
+- Correct repository deploy key.
+- Correct SSH IdentityFile.
+- Correct deployment branch.
+- Private key permissions.
+
+Do not disable SSH host verification to bypass an error.
 
 ---
 
-## Problem 4 — npm or Node.js command not found
+## Problem 07 — npm or Node.js command not found
 
 ```bash
 source ~/.bashrc
@@ -5611,7 +7471,7 @@ node -v
 npm -v
 ```
 
-Confirm:
+Check user:
 
 ```bash
 whoami
@@ -5623,9 +7483,11 @@ Expected:
 deploy
 ```
 
+Ensure you connected to the VPS Deploy Host rather than the administrator Host.
+
 ---
 
-## Problem 5 — Dependency installation fails
+## Problem 08 — npm installation fails
 
 Check:
 
@@ -5645,13 +7507,13 @@ free -h
 df -h /
 ```
 
-Verify that:
+Verify:
 
-- The correct Node.js version is installed.
-- The correct lockfile is committed.
-- The project uses the expected package manager.
-- Required private registry credentials are available.
-- Native build prerequisites are installed.
+- Correct Node.js version.
+- Correct lockfile.
+- Correct package manager.
+- Required private registry access.
+- Native build prerequisites.
 
 Do not blindly use:
 
@@ -5661,42 +7523,65 @@ npm audit fix --force
 npm install --legacy-peer-deps
 ```
 
-Resolve dependency conflicts in the project and commit the corrected lockfile.
+Resolve dependency problems in the project and commit the corrected lockfile.
 
 ---
 
-## Problem 6 — TypeScript build fails
+## Problem 09 — Prisma Client is missing
 
-Run:
+Enter the correct release:
 
 ```bash
 cd "$(cat ~/app/candidate)"
 ```
 
+Validate:
+
+```bash
+./node_modules/.bin/prisma validate
+```
+
+Generate:
+
 ```bash
 ./node_modules/.bin/prisma generate
 ```
+
+Build again:
 
 ```bash
 ~/app/build
 ```
 
+---
+
+## Problem 10 — TypeScript build fails
+
 Check:
 
-- Missing development dependencies
-- TypeScript errors
-- Missing Prisma Client
-- Incorrect file paths
-- Case-sensitive imports
-- Missing environment variables
+- TypeScript compiler errors.
+- Missing development dependencies.
+- Missing generated Prisma Client.
+- Incorrect path aliases.
+- Case-sensitive imports.
+- Missing environment variables.
+- Incorrect Node.js version.
 
 Linux filenames are case-sensitive.
 
+Run:
+
+```bash
+~/app/build
+```
+
+Read the first actual compilation error and correct it before retrying.
+
 ---
 
-## Problem 7 — Build process is killed
+## Problem 11 — Build process is killed
 
-Check available memory:
+Check RAM:
 
 ```bash
 free -h
@@ -5708,22 +7593,22 @@ Check swap:
 swapon --show
 ```
 
-Inspect out-of-memory events:
+Check out-of-memory events:
 
 ```bash
 sudo journalctl -k -g "Out of memory"
 ```
 
-If memory is insufficient:
+Possible solutions:
 
 - Increase VPS RAM.
-- Configure suitable swap.
+- Configure supported swap.
 - Reduce simultaneous build tasks.
-- Build using a compatible CI environment.
+- Build application artifacts using a compatible CI environment.
 
 ---
 
-## Problem 8 — PM2 application keeps restarting
+## Problem 12 — PM2 repeatedly restarts the application
 
 ```bash
 pm2 status
@@ -5739,26 +7624,26 @@ pm2 describe my-api
 
 Check:
 
-- Missing production environment variables
-- Invalid database connection
-- Invalid Redis connection
-- Incorrect compiled entry file
-- Port already in use
-- Unhandled application errors
+- Missing environment variables.
+- Incorrect database credentials.
+- Redis connection failures.
+- Missing compiled entry point.
+- Port already in use.
+- Unhandled exceptions.
 
-Check the port:
+Verify the application port:
 
 ```bash
 sudo ss -ltnp | grep ':5000 '
 ```
 
-If the process is repeatedly crashing, stop it while investigating:
+Temporarily stop a crash loop if required:
 
 ```bash
 pm2 stop my-api
 ```
 
-After correcting the problem:
+After fixing the cause:
 
 ```bash
 pm2 restart my-api
@@ -5766,15 +7651,15 @@ pm2 restart my-api
 
 ---
 
-## Problem 9 — Nginx returns 502 Bad Gateway
+## Problem 13 — Nginx returns 502 Bad Gateway
 
-First test the application directly:
+Test Node.js directly:
 
 ```bash
 curl -i http://127.0.0.1:5000/HEALTH_ROUTE
 ```
 
-If this fails, fix the Node.js application first.
+If the direct request fails, fix the application first.
 
 Check PM2:
 
@@ -5782,25 +7667,25 @@ Check PM2:
 pm2 status
 ```
 
-Check Nginx configuration:
+Check Nginx:
 
 ```bash
 sudo nginx -t
 ```
 
-Check Nginx logs:
+Check errors:
 
 ```bash
 sudo tail -100 /var/log/nginx/error.log
 ```
 
-Ensure the proxy target matches:
+Verify the proxy target:
 
 ```nginx
 proxy_pass http://127.0.0.1:5000;
 ```
 
-After fixing configuration:
+Reload safely:
 
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
@@ -5808,7 +7693,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ---
 
-## Problem 10 — Nginx shows the welcome page
+## Problem 14 — Nginx displays its welcome page
 
 Check enabled sites:
 
@@ -5816,27 +7701,29 @@ Check enabled sites:
 ls -la /etc/nginx/sites-enabled/
 ```
 
-Verify the configured hostname:
+Check configured server names:
 
 ```bash
 sudo nginx -T | grep server_name
 ```
 
-Test hostname routing:
+Test routing:
 
 ```bash
 curl -i -H "Host: API_HOSTNAME" http://127.0.0.1/HEALTH_ROUTE
 ```
 
-Verify DNS:
+Check DNS:
 
 ```bash
 dig +short A API_HOSTNAME
 ```
 
+Verify the application configuration is enabled and the hostname matches.
+
 ---
 
-## Problem 11 — MongoDB does not start
+## Problem 15 — MongoDB does not start
 
 ```bash
 sudo systemctl status mongod --no-pager
@@ -5868,7 +7755,7 @@ Expected permissions:
 400
 ```
 
-Check configuration:
+Inspect configuration:
 
 ```bash
 sudo cat /etc/mongod.conf
@@ -5876,37 +7763,37 @@ sudo cat /etc/mongod.conf
 
 Verify:
 
-- Correct YAML indentation
-- Correct keyfile path
-- Correct ownership
-- Supported CPU
-- Sufficient disk space
-- Correct replica set name
+- Correct YAML indentation.
+- Correct keyfile path.
+- Correct keyfile ownership.
+- Supported CPU instructions.
+- Sufficient disk space.
+- Correct replica set name.
 
 Never delete the MongoDB data directory as a troubleshooting shortcut.
 
 ---
 
-## Problem 12 — Prisma cannot connect to MongoDB
+## Problem 16 — Prisma cannot connect to MongoDB
 
-Verify:
+Check:
 
-- Correct database hostname
-- Correct application user
-- Correct password
-- Correct `authSource`
-- Correct replica set
-- Correct database name
-- Correct Atlas IP permissions
-- Supported Prisma version
+- Database hostname.
+- Database username.
+- Database password.
+- Database name.
+- `authSource`.
+- Replica set name.
+- Atlas IP permissions.
+- Prisma version compatibility.
 
-For local MongoDB:
+Test self-hosted MongoDB:
 
 ```bash
 mongosh 'mongodb://127.0.0.1:27017/my_database?authSource=my_database&replicaSet=rs0' -u appUser --eval 'db.getCollectionNames()' -p
 ```
 
-For replica set verification:
+Verify replica status:
 
 ```bash
 mongosh --host 127.0.0.1 -u siteAdmin --authenticationDatabase admin -p
@@ -5936,7 +7823,7 @@ exit
 
 ---
 
-## Problem 13 — Redis connection refused
+## Problem 17 — Redis connection refused
 
 ```bash
 sudo systemctl status redis-server --no-pager
@@ -5952,20 +7839,56 @@ Check listening address:
 sudo ss -ltnp | grep 6379
 ```
 
-Verify your application configuration:
+Verify your environment configuration:
 
 ```env
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
 ```
 
-If Redis authentication is configured, verify the application provides the correct credentials.
+If Redis requires authentication, confirm the application provides the correct credentials.
 
 ---
 
-## Problem 14 — SSL certificate issuance fails
+## Problem 18 — BullMQ worker is not processing jobs
 
-Verify DNS:
+Check PM2:
+
+```bash
+pm2 status
+```
+
+Check worker logs:
+
+```bash
+pm2 logs my-api-worker --lines 100 --nostream
+```
+
+Check Redis:
+
+```bash
+redis-cli ping
+```
+
+Verify:
+
+- Queue name.
+- Queue prefix.
+- Redis database number.
+- Redis credentials.
+- Worker entry point.
+- Worker environment variables.
+- Job retry configuration.
+- Worker concurrency.
+- Failed and delayed jobs.
+
+Do not clear the production Redis database to resolve queue issues.
+
+---
+
+## Problem 19 — SSL certificate issuance fails
+
+Check DNS:
 
 ```bash
 dig +short A API_HOSTNAME @1.1.1.1
@@ -5987,7 +7910,7 @@ Check Nginx:
 sudo nginx -t
 ```
 
-Check public HTTP access:
+Check HTTP:
 
 ```bash
 curl -I http://API_HOSTNAME/HEALTH_ROUTE
@@ -6001,52 +7924,52 @@ sudo tail -100 /var/log/letsencrypt/letsencrypt.log
 
 Common causes:
 
-- Incorrect DNS
-- DNS propagation delay
-- Incorrect IPv6 record
-- Blocked port 80
-- Cloudflare proxy configuration
-- Invalid Nginx configuration
-- Restrictive CAA records
-- Certificate authority rate limits
+- Incorrect DNS records.
+- DNS propagation delay.
+- Incorrect IPv6 record.
+- Blocked port 80.
+- Cloudflare proxy configuration.
+- Invalid Nginx configuration.
+- Restrictive CAA records.
+- Certificate authority rate limits.
 
-Resolve the underlying problem before retrying certificate issuance.
+Resolve the cause before retrying certificate issuance.
 
 ---
 
-## Problem 15 — Application disappears after reboot
+## Problem 20 — Application disappears after reboot
 
-Check PM2 startup service before starting a new PM2 daemon:
+Check the PM2 startup service first:
 
 ```bash
 sudo systemctl status pm2-deploy --no-pager
 ```
 
-Inspect logs:
+Inspect startup logs:
 
 ```bash
 sudo journalctl -u pm2-deploy -b --no-pager
 ```
 
-Check saved processes:
+Verify saved process list:
 
 ```bash
 ls -lh ~/.pm2/dump.pm2
 ```
 
-Verify the current Node.js version:
+Check current Node.js:
 
 ```bash
 node -v
 ```
 
-Verify PM2 path:
+Verify PM2 installation path:
 
 ```bash
 command -v pm2
 ```
 
-If the saved PM2 configuration is correct and no other application instance is running, restore it:
+If the saved process list is correct and no duplicate application instance is running, restore it:
 
 ```bash
 pm2 resurrect
@@ -6058,39 +7981,39 @@ Verify:
 pm2 status
 ```
 
-Regenerate startup configuration if Node.js installation paths have changed.
+Regenerate startup configuration if the Node.js installation path changed.
 
-Repeat Step 26 and Step 35.
+Repeat Steps 45 and 60.
 
 ---
 
-## Problem 16 — Disk space is full
+## Problem 21 — Disk space is full
 
-Check filesystem usage:
+Check disk:
 
 ```bash
 df -h
 ```
 
-Inspect application directories:
+Check application directories:
 
 ```bash
 du -h --max-depth=1 ~/app | sort -h
 ```
 
-Inspect PM2 logs:
+Check PM2 logs:
 
 ```bash
 du -sh ~/.pm2/logs
 ```
 
-Inspect database backups:
+Check backups:
 
 ```bash
 du -sh ~/backups
 ```
 
-Inspect system journal:
+Check system journal:
 
 ```bash
 sudo journalctl --disk-usage
@@ -6098,76 +8021,110 @@ sudo journalctl --disk-usage
 
 Review:
 
-- Old releases
-- Application logs
-- Database backups
-- Uploaded files
-- Redis persistence
-- MongoDB storage
+- Old release directories.
+- Application logs.
+- Database backups.
+- User uploads.
+- Redis persistence.
+- MongoDB storage.
+- System logs.
 
-Do not blindly delete files from database directories.
+Never blindly delete database files.
 
-Preserve the active release, previous working release and verified backups.
+Preserve verified backups, active application releases and rollback releases.
 
 ---
 
-# Step 43 — Production security checklist
+## Problem 22 — Forgot deploy user password
+
+If SSH key login still works but sudo requires a forgotten password, use your trusted provider recovery console with administrator access.
+
+Reset the deployment user's Linux password:
+
+```bash
+passwd deploy
+```
+
+Save the new password securely.
+
+Reconnect using Termius and test:
+
+```bash
+sudo whoami
+```
+
+Changing the Linux password does not change the SSH private key passphrase.
+
+---
+
+# Step 70 — Production security checklist
 
 ## Never do these things
 
-- Never expose MongoDB port 27017 to the internet.
-- Never expose Redis port 6379 to the internet.
-- Never expose the internal Node.js port unnecessarily.
+- Never expose MongoDB port 27017 publicly.
+- Never expose Redis port 6379 publicly.
+- Never expose internal application ports unnecessarily.
 - Never run the application as root.
 - Never commit production `.env` files.
 - Never share private SSH keys.
-- Never use `chmod 777` to solve permission problems.
-- Never disable certificate validation to bypass errors.
-- Never disable the firewall permanently to fix connectivity.
-- Never use the MongoDB administrator account in your application.
-- Never apply unreviewed destructive database changes.
-- Never rely exclusively on backups stored on the same VPS.
-- Never overwrite a working release before its replacement builds successfully.
-- Never assume that a running process means the application is healthy.
+- Never upload your Termius private key to GitHub.
+- Never store passwords in shared Termius Snippets.
+- Never use `chmod 777` as a general permission fix.
+- Never permanently disable UFW to resolve connectivity.
+- Never bypass SSH fingerprint verification.
+- Never disable certificate validation to hide TLS errors.
+- Never use MongoDB administrator credentials in your application.
+- Never automatically accept database data loss.
+- Never run database reset operations against production.
+- Never rely exclusively on backups stored on the VPS.
+- Never assume a running process means the application is healthy.
+- Never remove a previously working release before verifying its replacement.
+- Never publish logs containing credentials or user data.
 
-## Recommended additional improvements
+## Recommended future improvements
 
-As your application grows, consider:
+As the application grows, consider:
 
-- Separate application runtime and deployment users.
+- Dedicated runtime user without sudo.
+- Separate deployment and application credentials.
 - Managed database infrastructure.
-- Encrypted automated off-site backups.
+- Encrypted automatic off-site backups.
 - CI/CD deployment pipelines.
-- External uptime monitoring.
 - Centralized logging.
-- Error tracking.
-- Application-level rate limiting.
+- Application error tracking.
+- Infrastructure monitoring.
+- Application rate limiting.
 - Request validation.
 - Secure HTTP headers.
 - Secrets management.
 - Dependency security scanning.
 - Multiple application instances.
 - Load balancing.
-- High-availability database architecture.
+- High-availability database infrastructure.
 - Automated recovery testing.
 
 ## Understand the limitations
 
-This guide provides a production-oriented single-server deployment.
+This guide describes a production-oriented single-server deployment.
 
-It uses a sudo-capable deployment account and runs trusted application code under that account.
+The deployment account has sudo privileges and runs trusted application code.
 
-A compromised application could expose deployment credentials and other files available to that user.
+A compromised application could expose files and credentials available to that account.
 
-For stronger security, separate runtime privileges from deployment and backup credentials.
+For stronger isolation, separate application runtime privileges from deployment and backup credentials.
 
 A single VPS remains a single point of failure.
 
-PM2 process recovery, database replica set functionality and automated backups do not provide full infrastructure high availability.
+PM2 process recovery and a single-member MongoDB replica set do not provide full infrastructure high availability.
 
 ---
 
-# Step 44 — Official documentation
+# Step 71 — Official documentation
+
+## Termius
+
+- https://termius.com/
+- https://support.termius.com/
 
 ## Ubuntu
 
@@ -6188,7 +8145,7 @@ PM2 process recovery, database replica set functionality and automated backups d
 
 - https://docs.npmjs.com/
 
-## Express
+## Express.js
 
 - https://expressjs.com/
 - https://expressjs.com/en/guide/behind-proxies.html
@@ -6251,116 +8208,294 @@ PM2 process recovery, database replica set functionality and automated backups d
 
 ---
 
-# Quick Deployment Reference
+# 📌 Quick Deployment Reference
 
-## First deployment
+## First-time deployment
 
 ```text
-Generate SSH key
-        ↓
-Create VPS
-        ↓
-Configure DNS
-        ↓
-Connect as root
-        ↓
+Install Termius
+       ↓
+Generate Termius SSH key
+       ↓
+Purchase Ubuntu VPS
+       ↓
+Add SSH public key
+       ↓
+Configure domain DNS
+       ↓
+Create VPS Setup Host
+       ↓
+Connect as administrator
+       ↓
 Update Ubuntu
-        ↓
+       ↓
+Install essential packages
+       ↓
 Create deploy user
-        ↓
-Verify deploy SSH access
-        ↓
+       ↓
+Add Termius public key
+       ↓
+Create VPS Deploy Host
+       ↓
+Verify deployment login
+       ↓
 Configure firewall
-        ↓
+       ↓
 Secure SSH
-        ↓
+       ↓
+Configure Fail2Ban
+       ↓
 Configure security updates
-        ↓
+       ↓
+Configure swap if required
+       ↓
+Install NVM
+       ↓
 Install Node.js
-        ↓
+       ↓
 Install PM2
-        ↓
-Configure GitHub access
-        ↓
+       ↓
+Configure GitHub deployment key
+       ↓
 Configure MongoDB
-        ↓
+       ↓
 Configure Redis if required
-        ↓
-Clone repository
-        ↓
+       ↓
+Clone GitHub repository
+       ↓
 Configure environment variables
-        ↓
-Prepare release
-        ↓
+       ↓
+Prepare application release
+       ↓
 Install dependencies
-        ↓
+       ↓
 Generate Prisma Client
-        ↓
+       ↓
 Initialize database
-        ↓
+       ↓
 Build application
-        ↓
-Start PM2
-        ↓
-Start workers if required
-        ↓
-Configure PM2 startup
-        ↓
+       ↓
+Start application with PM2
+       ↓
+Start background workers
+       ↓
+Configure automatic startup
+       ↓
 Configure log rotation
-        ↓
+       ↓
 Install Nginx
-        ↓
+       ↓
+Verify DNS
+       ↓
 Configure reverse proxy
-        ↓
-Install HTTPS
-        ↓
-Configure backups
-        ↓
-Test restoration
-        ↓
-Reboot server
-        ↓
-Verify everything
-        ↓
+       ↓
+Install SSL certificate
+       ↓
+Enable complete HTTPS API
+       ↓
+Test application functionality
+       ↓
+Configure database backups
+       ↓
+Test database restoration
+       ↓
+Download backup using Termius SFTP
+       ↓
+Configure automatic remote backups
+       ↓
+Configure external monitoring
+       ↓
+Reboot VPS
+       ↓
+Reconnect using Termius
+       ↓
+Complete final verification
+       ↓
 PRODUCTION LIVE
 ```
 
-## Future application updates
+---
 
-Always follow Step 37 for the complete procedure.
+# 📌 Quick Future Deployment Reference
+
+Always follow Step 62 for the complete procedure.
+
+## 1. Connect
 
 ```text
-Verify current deployment
-        ↓
-Create backup
-        ↓
-Prepare new release
-        ↓
-Verify Git commit
-        ↓
-Install dependencies
-        ↓
-Generate Prisma Client
-        ↓
-Build application
-        ↓
-Review database changes
-        ↓
-Preserve previous release
-        ↓
-Activate new release
-        ↓
-Verify API and workers
-        ↓
-Save PM2 processes
-        ↓
-UPDATE COMPLETE
+Termius → Hosts → VPS Deploy
+```
+
+## 2. Verify the current application
+
+```bash
+pm2 status
+```
+
+## 3. Create a database backup
+
+For self-hosted MongoDB:
+
+```bash
+~/app/backup
+```
+
+For Atlas, verify the managed snapshot.
+
+## 4. Prepare the new release
+
+```bash
+~/app/prepare
+```
+
+## 5. Verify the commit
+
+```bash
+git -C "$(cat ~/app/candidate)" log -1 --oneline
+```
+
+## 6. Install and build
+
+```bash
+~/app/install-dependencies && ~/app/build
+```
+
+## 7. Review database changes
+
+Complete any required database review from Step 62.
+
+## 8. Preserve the previous release
+
+```bash
+cp ~/app/live ~/app/previous
+```
+
+## 9. Activate the new release
+
+```bash
+~/app/activate "$(cat ~/app/candidate)"
+```
+
+## 10. Verify application health
+
+```bash
+pm2 status
+```
+
+```bash
+curl -i https://API_HOSTNAME/HEALTH_ROUTE
+```
+
+```bash
+pm2 logs my-api --lines 50 --nostream
+```
+
+Update and verify workers if required.
+
+## 11. Save the successful release
+
+Only after complete verification:
+
+```bash
+cp ~/app/candidate ~/app/live && pm2 save
+```
+
+---
+
+# 📌 Important Production Paths
+
+| Resource | Path |
+|---|---|
+| Application root | `/home/deploy/app` |
+| Git repository | `/home/deploy/app/source` |
+| Application releases | `/home/deploy/app/releases` |
+| Production environment file | `/home/deploy/app/shared/.env` |
+| Backup credentials | `/home/deploy/app/shared/dump.yml` |
+| Database backups | `/home/deploy/backups` |
+| Current release reference | `/home/deploy/app/live` |
+| Previous release reference | `/home/deploy/app/previous` |
+| Candidate release reference | `/home/deploy/app/candidate` |
+| PM2 logs | `/home/deploy/.pm2/logs` |
+| PM2 saved processes | `/home/deploy/.pm2/dump.pm2` |
+| Nginx configuration | `/etc/nginx/sites-available/my-api` |
+| Nginx logs | `/var/log/nginx` |
+| MongoDB configuration | `/etc/mongod.conf` |
+| MongoDB logs | `/var/log/mongodb/mongod.log` |
+| MongoDB replica key | `/etc/mongodb-keyfile` |
+| Redis configuration | `/etc/redis/redis.conf` |
+| SSH security configuration | `/etc/ssh/sshd_config.d/00-production.conf` |
+| Fail2Ban configuration | `/etc/fail2ban/jail.d/sshd.local` |
+| SSL certificates | `/etc/letsencrypt/live/` |
+| Backup service | `/etc/systemd/system/api-backup.service` |
+| Backup timer | `/etc/systemd/system/api-backup.timer` |
+
+---
+
+# 📌 Final Production Checklist
+
+```text
+[ ] Termius connection working
+[ ] SSH key authentication working
+[ ] Root SSH login disabled
+[ ] SSH password authentication disabled
+[ ] Firewall enabled
+[ ] Fail2Ban enabled
+[ ] Security updates enabled
+[ ] Node.js installed
+[ ] PM2 installed
+[ ] GitHub connected
+[ ] MongoDB configured
+[ ] Replica set working if self-hosted
+[ ] Redis configured if required
+[ ] Environment variables protected
+[ ] Dependencies installed
+[ ] Prisma Client generated
+[ ] Database initialized
+[ ] Application built
+[ ] Application online
+[ ] Workers online if required
+[ ] Log rotation enabled
+[ ] PM2 startup enabled
+[ ] Nginx configured
+[ ] Domain connected
+[ ] HTTPS working
+[ ] SSL renewal tested
+[ ] Application functionality tested
+[ ] Database backup successful
+[ ] Database restoration successful
+[ ] Off-server backups verified
+[ ] Monitoring enabled
+[ ] Full reboot test successful
+[ ] Public API verified
+[ ] Production deployment complete
 ```
 
 ---
 
 # Final reminder
 
-> A deployment is complete when the application works over HTTPS, database operations succeed, credentials are protected, backups can be restored, monitoring is active and the entire system automatically recovers after a reboot.
+A production deployment is complete when:
 
-**Happy deploying! 🚀**
+- The application is accessible through HTTPS.
+- Authentication and database operations work.
+- Internal services are protected from public access.
+- Production credentials are secure.
+- Background jobs execute correctly.
+- The application automatically recovers after a reboot.
+- Backups can be restored successfully.
+- Monitoring can detect application and infrastructure failures.
+- A previous working release is available for recovery after future updates.
+
+This guide assumes a fresh Ubuntu 24.04 VPS and a compatible application. Individual project requirements, provider settings and Termius interface options may differ.
+
+The procedure has not been executed against your actual VPS or application.
+
+Always verify every checkpoint before proceeding.
+
+---
+
+# 🚀 Happy Deploying!
+
+**Your regular server management workflow**
+
+Termius → VPS Deploy → Connect → Manage your application.
