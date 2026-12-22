@@ -327,7 +327,7 @@ whoami
 Expected:
 
 ```text
-deploy
+root
 ```
 
 Verify sudo:
