@@ -1,2033 +1,1110 @@
-# Production VPS Deployment Guide
-## Ubuntu Server 24.04 LTS — Node.js, Express, TypeScript, Prisma, MongoDB, PM2 and Nginx
+# Deploy an Express API to Ubuntu 24.04 LTS
 
-This guide explains how to deploy a Node.js application to a fresh Ubuntu 24.04 LTS VPS.
+**First deployment** · GitHub → Node.js 22 + TypeScript + Prisma → MongoDB → PM2 → Nginx → HTTPS
 
-It is written as a sequential procedure. Complete each step and verify its checkpoint before moving to the next one.
+Follow **01 through 17 once**, in order. Stop at **Deployment complete**. Everything after that is for a future update or a specific failure. A Git push alone will not deploy this app.
 
-> **Important safety rule:** Do not blindly continue when a command fails. Stop, understand the error, fix it, and verify the step again. A failed security, database, or SSH configuration step can make the server inaccessible or cause data loss.
+> [!IMPORTANT]
+> Run one box at a time. Check the result before copying the next box. If any command fails, stop even if a later line prints success. Never paste the entire README into a terminal. Keep your last working SSH session open until a new one succeeds.
 
----
+## 01 · Prepare a private copy of this README
 
-# 1. Deployment architecture
+Confirm these requirements before changing the server.
 
-The final request flow will look like this:
+- [ ] A **fresh, dedicated Ubuntu Server 24.04 LTS** VPS, public IPv4, SSH port 22, root or ubuntu login, sudo and a working provider recovery console. Start with 2 vCPU and 4 GB RAM for a small combined build and database host. Existing servers and databases need a separate migration plan.
+- [ ] A hostname you control, permission to edit DNS, GitHub repository settings access and a password manager.
+- [ ] A trusted, tested single Express project at the repository root. It uses Node 22, TypeScript, one committed lockfile, a build script, a MongoDB-compatible Prisma version and prisma/schema.prisma. The production entry runs directly with Node. Verify these in package.json and CI. For a Next.js-only app see the separate adaptation at the end before starting.
+- [ ] A **new empty** application database. Choose local MongoDB 8.0 or Atlas. Confirm whether your app uses Redis and whether it also has a separate BullMQ worker. Do not guess these from the examples.
+- [ ] A public health endpoint that returns HTTP 200, plus a way to create and read a harmless test record. Verify the application listens on 127.0.0.1 and reads PORT. An example follows the settings table.
 
-```text
-                         Internet
-                            |
-                     Domain / DNS
-                            |
-                         HTTPS
-                            |
-                         Nginx
-                            |
-                 Reverse Proxy (443)
-                            |
-                  Node.js Application
-                     Managed by PM2
-                            |
-              +-------------+-------------+
-              |                           |
-           MongoDB                      Redis
-        (Local/Atlas)               (Optional)
-              |                           |
-           Prisma                    BullMQ Worker
-```
+### Replace the settings once
 
-Nginx will be the only public entry point for the application. Node.js, MongoDB and Redis will listen on local interfaces unless there is a specific, secured reason to expose them.
+Save this file privately. In your editor use **Replace All** with case sensitivity on and regular expressions off. Replace each token below throughout the file, including in code blocks. Enter the replacement without surrounding quotes or backticks. Keep all passwords, keys and connection strings out of the README.
 
-## 1.1 Required components
-
-- Ubuntu Server 24.04 LTS
-- SSH access to the VPS
-- A domain name or subdomain
-- GitHub repository access
-- Node.js application with a production start script
-- Nginx
-- PM2
-- SSL certificate
-
-## 1.2 Optional components
-
-Install these only when your application requires them:
-
-- MongoDB Community Edition — if you are self-hosting MongoDB instead of using Atlas.
-- Redis — if your application uses Redis.
-- BullMQ — if your application uses background jobs.
-- Next.js — if you are deploying a Next.js application.
-- WebSocket support — if your application uses Socket.IO or native WebSockets.
-
-## 1.3 Values you must replace
-
-Throughout this guide, replace these example values with your actual project information.
-
-| Placeholder | Example | Meaning |
+| Find | Example replacement | Meaning |
 |---|---|---|
-| `YOUR_VPS_IP` | `203.0.113.10` | VPS public IPv4 |
-| `YOUR_DOMAIN` | `example.com` | Main domain |
-| `API_DOMAIN` | `api.example.com` | Backend domain |
-| `GITHUB_REPOSITORY` | `username/project.git` | Git repository |
-| `APP_NAME` | `my-api` | Application name |
-| `APP_PORT` | `5000` | Internal Node.js port |
-| `DB_NAME` | `my_database` | MongoDB database |
-| `DEPLOY_USER` | `deploy` | Linux deployment user |
+| `VPS_IPV4` | `203.0.113.10` | Your real public IPv4 |
+| `API_HOSTNAME` | `api.example.com` | Full DNS name without scheme or slash |
+| `REPO_SLUG` | `owner/my-api` | Owner and repository without .git |
+| `DEPLOY_BRANCH` | `main` | Approved branch |
+| `ENTRY_FILE` | `dist/server.js` | Relative compiled JavaScript path |
+| `HEALTH_ROUTE` | `health` | Public route without its first slash |
+| `CERT_EMAIL` | `ops@example.com` | Monitored certificate email address |
 
-Never use example passwords in production. Generate unique, strong credentials.
+Use simple literal values with no spaces, quotes, shell operators or query strings. The examples are illustrative. Keep the app port `5000`, Linux user `deploy`, PM2 name `my-api`, database `my_database` and directory `~/app` as written. If your app needs a different port, replace every occurrence of `5000` with the same free unprivileged port. If you use a worker, replace `dist/workers/reminder.worker.js` with its actual compiled path.
 
----
+### Know where to type
 
-# 2. Prepare your local computer
+| Label | Where you work |
+|---|---|
+| **LOCAL** | A terminal on your own computer using Bash on Linux, macOS or Windows WSL |
+| **CONSOLE** | The provider's browser-based recovery console |
+| **ROOT · A** | First SSH window, signed in as root |
+| **VPS · B** | Second SSH window, signed in as deploy. Use this for all later server commands. |
+| **MONGOSH** | MongoDB prompt inside B, until you type exit |
+| **FILE** | Text to enter in nano, never directly into Bash |
 
-**Run these commands on your own computer, not on the VPS.**
+Copy a multiline command through its final line, including a closing EOF. At password prompts type only the requested password. Hidden typing is normal. In nano press Ctrl+O, Enter, then Ctrl+X. Leave collapsed sections closed unless their title applies. If reading raw Markdown, skip from an inapplicable summary to its closing details tag.
 
-## 2.1 Check whether you already have an SSH key
+<details>
+<summary>Only if the Express listener or health route needs changing</summary>
 
-On Linux, macOS or Windows PowerShell:
+For Express, make sure the actual server listens on loopback. If needed, adapt this example in the source project, test it and push the change to the deployment branch. Place the route before authentication or catch-all handlers. Replace the existing listener. Do not start two listeners.
+
+```typescript
+app.set('trust proxy', 'loopback')
+app.get('/HEALTH_ROUTE', (_req, res) => res.status(200).json({ ok: true }))
+app.listen(Number(process.env.PORT || 5000), '127.0.0.1')
+```
+
+This route tests HTTP availability. Test a database-backed operation separately. Configure the production CORS origin and secure cookies in your app if it serves a separate frontend. Never return credentials or stack traces from health checks.
+
+</details>
+
+**Pass** — Search the file for each original token from the table. None should remain. You should know your branch, entry file, database choice and worker requirements.
+
+## 02 · Create a key and point DNS
+
+**LOCAL** — Open window A. Check for an existing dedicated key. If the file exists, reuse it or choose a different filename everywhere. Decline any overwrite prompt.
 
 ```bash
-ls ~/.ssh
+ls -l ~/.ssh/vps_prod*
 ```
 
-Look for an existing key pair such as:
-
-```text
-id_ed25519
-id_ed25519.pub
-```
-
-If you already have a key you intend to use, you can use it. Otherwise, generate one.
-
-## 2.2 Generate an SSH key
+A “No such file or directory” message here is expected on first use. If no files match, generate the pair. Enter a strong passphrase twice.
 
 ```bash
-ssh-keygen -t ed25519 -C "vps-deployment"
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+ssh-keygen -t ed25519 -f ~/.ssh/vps_prod -C "production-vps"
 ```
-
-Press Enter to accept the default file location.
-
-Set a passphrase when prompted if possible.
-
-This creates:
-
-- `~/.ssh/id_ed25519` — private key.
-- `~/.ssh/id_ed25519.pub` — public key.
-
-**Never share or upload your private key.**
-
-## 2.3 Copy your public key
-
-Linux/macOS:
 
 ```bash
-cat ~/.ssh/id_ed25519.pub
+cat ~/.ssh/vps_prod.pub
 ```
 
-Windows PowerShell:
+**Provider dashboard** — Add the entire single public line starting with ssh-ed25519 when provisioning the VPS. Keep the file without .pub on your computer. Allow inbound TCP 22 from your administrative IP, and TCP 80 and 443 from the internet. Leave 5000, 27017 and 6379 closed. Keep outbound DNS, HTTPS, package downloads, time sync, GitHub SSH and any Atlas connections available.
 
-```powershell
-Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub
-```
+**DNS dashboard** — Add an A record for `API_HOSTNAME` pointing to `VPS_IPV4`. Many providers want just the host portion, such as api. Choose automatic TTL and DNS-only mode. Resolve conflicting records first. Publish AAAA only after configuring and testing IPv6 end to end. Leave the record DNS-only throughout this walkthrough.
 
-Keep the displayed public key available. You will install it on the VPS in a later step.
-
----
-
-# 3. Connect to the VPS as root
-
-Initially, use the root credentials provided by your VPS hosting company.
-
-**Run on your local computer:**
+**Checkpoint** — Wait for provisioning to finish. Open the provider's web console and confirm you can sign in independently of SSH. **CONSOLE** — In that console obtain the host fingerprint.
 
 ```bash
-ssh root@YOUR_VPS_IP
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ```
 
-Replace `YOUR_VPS_IP`.
+## 03 · Establish a second login
 
-If your VPS uses a custom SSH port:
+**LOCAL, window A** — Connect and compare the ED25519 fingerprint with the console before accepting. If your provider supplies an ubuntu user, change `root@` to `ubuntu@` in this command and run `sudo -i` before the root steps.
 
 ```bash
-ssh -p YOUR_SSH_PORT root@YOUR_VPS_IP
+ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes root@VPS_IPV4
 ```
 
-Accept the host fingerprint only after verifying it with your hosting provider when possible.
-
-## 3.1 Verify the server operating system
-
-**Run on the VPS as root:**
+**ROOT · A** — Verify Ubuntu 24.04, check capacity and bring packages up to date. Review proposed package changes. For a small combined build and database host, start with 2 vCPU and 4 GB RAM and measure actual usage.
 
 ```bash
 cat /etc/os-release
+free -h
+df -h /
 ```
 
-Confirm that the output identifies:
-
-```text
-Ubuntu
-VERSION_ID="24.04"
-```
-
-Also check the architecture:
+Confirm Ubuntu 24.04 and sufficient free space. Then review the proposed upgrades and answer y if appropriate.
 
 ```bash
-uname -m
+apt update && apt upgrade
 ```
 
-This guide assumes a supported 64-bit VPS.
-
-**Checkpoint:** Do not continue if the server is not Ubuntu 24.04 LTS.
-
----
-
-# 4. Update the operating system
-
-**Run on the VPS as root:**
+If the upgrade succeeds, continue in A.
 
 ```bash
-apt update
+apt install -y sudo git curl ca-certificates gnupg openssl build-essential python3 ufw dnsutils nano unattended-upgrades
+ss -ltnp
 ```
 
-Then:
-
-```bash
-apt upgrade -y
-```
-
-Install the required system utilities:
-
-```bash
-apt install -y \
-  curl \
-  wget \
-  git \
-  unzip \
-  zip \
-  ca-certificates \
-  gnupg \
-  lsb-release \
-  build-essential \
-  ufw \
-  fail2ban \
-  openssl \
-  jq
-```
-
-Remove unnecessary packages:
-
-```bash
-apt autoremove -y
-```
-
-Check whether a reboot is required:
-
-```bash
-if [ -f /var/run/reboot-required ]; then
-  echo "A reboot is required."
-else
-  echo "No reboot required."
-fi
-```
-
-If a reboot is required:
-
-```bash
-reboot
-```
-
-Wait for the VPS to restart, then reconnect:
-
-```bash
-ssh root@YOUR_VPS_IP
-```
-
-**Checkpoint:**
-
-```bash
-apt update
-```
-
-should complete without repository errors.
-
----
-
-# 5. Create a non-root deployment user
-
-Applications should not run as root.
-
-Create a dedicated user:
+Verify SSH listens on 22. If an update requests a reboot, run `reboot`, wait for the server and reconnect as in window A before continuing.
 
 ```bash
 adduser deploy
 ```
 
-Set a strong password when prompted.
-
-Give the user administrative privileges:
+Set a strong password for sudo, save it and press Enter for optional profile fields. Confirm the details. Then run the following in A.
 
 ```bash
 usermod -aG sudo deploy
-```
-
-Verify:
-
-```bash
-id deploy
-```
-
-The output should include the `sudo` group.
-
-## 5.1 Install your public SSH key for the deploy user
-
-Still logged in as root:
-
-```bash
-mkdir -p /home/deploy/.ssh
-```
-
-Set the correct directory permissions:
-
-```bash
-chmod 700 /home/deploy/.ssh
-```
-
-Open the authorized keys file:
-
-```bash
+install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+touch /home/deploy/.ssh/authorized_keys
+chown deploy:deploy /home/deploy/.ssh/authorized_keys
+chmod 600 /home/deploy/.ssh/authorized_keys
 nano /home/deploy/.ssh/authorized_keys
 ```
 
-Paste the complete public key from Step 2 into this file.
+In nano paste only the public line from step 02, save and exit. Check that the key is on a single line.
 
-Save and exit.
-
-Set ownership and permissions:
+**LOCAL, window B** — Keep A open. Use this same command every time the guide says reconnect.
 
 ```bash
-chown -R deploy:deploy /home/deploy/.ssh
-chmod 600 /home/deploy/.ssh/authorized_keys
+ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes -o PasswordAuthentication=no deploy@VPS_IPV4
 ```
 
-## 5.2 Test the deploy user before changing SSH security
-
-**Open a new terminal on your local computer. Do not close the existing root session.**
-
-Connect:
-
-```bash
-ssh root@YOUR_VPS_IP
-```
-
-Verify the user:
+**VPS, window B**
 
 ```bash
 whoami
-```
-
-Expected:
-
-```text
-root
-```
-
-Verify sudo:
-
-```bash
 sudo whoami
 ```
 
-Expected:
+**Checkpoint** — Expect deploy then root. The password requested by sudo is the deploy password. Fix access before touching the firewall.
 
-```text
-root
+## 04 · Secure access without a lockout
+
+**VPS · B** — Check for unexpected existing rules. On a fresh host, add all three allowances before enabling UFW. Answer y when prompted.
+
+```bash
+sudo ufw show added
 ```
 
-**STOP if this test fails. Do not disable root login or password authentication until the new SSH login works.**
+Stop if there are unexpected rules. Otherwise run the following.
 
----
+```bash
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw enable
+```
 
-# 6. Configure the firewall
-
-Use the deploy account for the following commands.
+Answer y. After UFW finishes, check the live rules.
 
 ```bash
 sudo ufw status verbose
 ```
 
-Set the default policies:
+**LOCAL · C** — Open a new terminal and run this command.
 
 ```bash
-sudo ufw default deny incoming
-sudo ufw default allow outgoing
+ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes -o PasswordAuthentication=no deploy@VPS_IPV4
 ```
 
-Allow SSH before enabling the firewall:
-
-```bash
-sudo ufw allow OpenSSH
-```
-
-If SSH uses a custom port, allow that port instead:
-
-```bash
-sudo ufw allow YOUR_SSH_PORT/tcp
-```
-
-Allow HTTP and HTTPS:
-
-```bash
-sudo ufw allow 80/tcp
-sudo ufw allow 443/tcp
-```
-
-Enable UFW:
-
-```bash
-sudo ufw enable
-```
-
-Confirm:
-
-```bash
-sudo ufw status numbered
-```
-
-Expected public application ports:
-
-| Port | Purpose | Public access |
-|---|---|---|
-| 22 | SSH | Yes, or your custom SSH port |
-| 80 | HTTP | Yes |
-| 443 | HTTPS | Yes |
-| 5000 | Node.js example | No |
-| 27017 | MongoDB | No |
-| 6379 | Redis | No |
-| 3306 | MySQL | No |
-
-Do not open database or application ports publicly.
-
-Also inspect your VPS provider's separate firewall or network security rules. UFW does not replace the provider-level firewall.
-
----
-
-# 7. Harden SSH access
-
-**Only perform this step after successfully testing the deploy user's SSH login in a second terminal. Keep the existing SSH session open.**
-
-Open the SSH server configuration:
-
-```bash
-sudo nano /etc/ssh/sshd_config
-```
-
-Find or configure these settings:
-
-```text
-PermitRootLogin no
-PubkeyAuthentication yes
-PasswordAuthentication no
-KbdInteractiveAuthentication no
-```
-
-If a setting appears more than once, check the effective configuration. SSH may use the first matching value or additional configuration files.
-
-Validate the configuration before applying it:
-
-```bash
-sudo sshd -t
-```
-
-If the command returns an error, fix the configuration before continuing.
-
-Reload SSH:
-
-```bash
-sudo systemctl reload ssh
-```
-
-Now open another new terminal and test:
-
-```bash
-ssh deploy@YOUR_VPS_IP
-```
-
-Verify sudo access again:
+**VPS · C** — Check sudo, then close just C with `exit`. Keep A and B connected.
 
 ```bash
 sudo whoami
 ```
 
-**Checkpoint:** You must be able to reconnect using SSH keys and run sudo commands. If you cannot, use the still-open session or your provider's recovery console. Do not close your working session until the new connection is confirmed.
+Expect root. Return to B.
 
----
-
-# 8. Install Node.js using NVM
-
-All Node.js and application commands from this point should run as `deploy`, unless stated otherwise.
-
-Confirm:
+**VPS · B** — Ubuntu reads early SSH settings first. Check the effective values even if the file looks correct.
 
 ```bash
-whoami
+sudo tee /etc/ssh/sshd_config.d/00-production.conf >/dev/null <<'EOF'
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+EOF
+sudo sshd -t && sudo sshd -T | grep -E '^(pubkeyauthentication|passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '
 ```
 
-Expected:
-
-```text
-deploy
-```
-
-Install NVM using its official installation instructions. The following command downloads and runs the installer from the NVM project:
+Expect yes for public keys and no for the other three. If different, inspect `sudo grep -nE 'Include|Match|Authentication|PermitRootLogin' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/*.conf` for overrides. Reload only after validation.
 
 ```bash
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
+sudo sshd -t && sudo systemctl reload ssh
 ```
 
-Load NVM in the current shell:
+**LOCAL · C** — Open a new terminal and run this command.
 
 ```bash
+ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes -o PasswordAuthentication=no deploy@VPS_IPV4
+```
+
+**VPS · C** — Check sudo, then close just C with `exit`. Keep A and B connected.
+
+```bash
+sudo whoami
+```
+
+Expect root. If this fails, use **SSH recovery** in the appendix from A. After success, close A with `exit`. Keep B open. Use a separate local window for later LOCAL commands.
+
+## 05 · Give the server read-only GitHub access
+
+**VPS · B** — Use a separate key per repository. For unattended pulls, leave this key's passphrase empty and limit it to read-only access. Do not overwrite an existing key.
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/github_api -C "production-read-only"
+cat ~/.ssh/github_api.pub
+```
+
+**GitHub** — Open the repository → Settings → Deploy keys → Add deploy key. Paste the new public line, give it a title and leave write access unchecked. If organization policy blocks deploy keys, obtain an approved read-only credential.
+
+**VPS · B** — On a first connection compare the displayed host key with [GitHub's published fingerprints](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints) before accepting.
+
+```bash
+cat >> ~/.ssh/config <<'EOF'
+Host github-api
+  HostName github.com
+  User git
+  IdentityFile ~/.ssh/github_api
+  IdentitiesOnly yes
+EOF
+chmod 600 ~/.ssh/config
+git ls-remote --exit-code github-api:REPO_SLUG.git refs/heads/DEPLOY_BRANCH
+```
+
+**Checkpoint** — Expect a commit hash and the branch name.
+
+## 06 · Inspect the project before installing anything
+
+**VPS · B** — Use a clean directory for each release. Keep secrets and persistent uploads outside those directories.
+
+```bash
+install -d -m 700 ~/app ~/app/releases ~/app/shared
+git clone --branch DEPLOY_BRANCH --single-branch github-api:REPO_SLUG.git ~/app/source
+cd ~/app/source && git log -1 --oneline
+ls -la
+cat package.json
+git ls-files '.env' '.env.production' '.env.local'
+```
+
+**Checkpoint** — Confirm the expected commit, package manager, Node engines, scripts, lockfile and schema. The last command should print nothing. If secrets were committed, rotate them and clean the repository before deployment. Read the example environment file and review install, postinstall, build and start scripts for implicit database changes. Only run trusted code.
+
+## 07 · Install a compatible Node runtime
+
+**VPS · B** — This example uses NVM and Node 22. Confirm the project supports this major. Check .nvmrc, package.json and CI. If these disagree, resolve that first. Avoid running npm or PM2 with sudo.
+
+```bash
+git clone --depth 1 --branch v0.42.0 https://github.com/nvm-sh/nvm.git ~/.nvm
+cat >> ~/.bashrc <<'EOF'
 export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-```
-
-Install the current Node.js LTS release:
-
-```bash
-nvm install --lts
-```
-
-Set it as the default:
-
-```bash
-nvm alias default 'lts/*'
-nvm use default
-```
-
-Verify:
-
-```bash
+[ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
+EOF
+export NVM_DIR="$HOME/.nvm"
+. "$NVM_DIR/nvm.sh"
+nvm install 22
+nvm alias default "$(node -v)"
 node -v
 npm -v
-```
-
-Both commands should display installed versions.
-
-Install PM2 globally:
-
-```bash
 npm install -g pm2
-```
-
-Verify:
-
-```bash
 pm2 -v
+command -v node
 ```
 
-**Important:** NVM is installed for the `deploy` user. Do not install Node.js separately with `sudo apt install nodejs`, and do not run PM2 as root.
-
----
-
-# 9. Configure GitHub SSH access
-
-This step allows the VPS to clone a private GitHub repository.
-
-**Run as deploy:**
+**Checkpoint** — Node resolves under /home/deploy/.nvm. Open a fresh LOCAL window to verify login persistence.
 
 ```bash
-ssh-keygen -t ed25519 -C "vps-github-deploy"
+ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes -o PasswordAuthentication=no deploy@VPS_IPV4
 ```
 
-Use a dedicated key for this VPS.
-
-Display the public key:
+In that new SSH session run the following.
 
 ```bash
-cat ~/.ssh/id_ed25519.pub
+node -v && pm2 -v
 ```
 
-Copy the public key.
+Expect Node v22 and a PM2 version. Close only this test connection with `exit` and return to B. After changing Node versions, reinstall global tools, rebuild native dependencies, regenerate PM2 startup and repeat the reboot test.
 
-## 9.1 Add the key to GitHub
+## 08 · Set up one MongoDB database
 
-For a private repository, open the repository's:
+Open **exactly one** section. Complete it before continuing to 09. For a local database use B.
 
-`Settings → Deploy keys → Add deploy key`
+<details>
+<summary>08A · Atlas users only — configure the managed cluster</summary>
 
-Add the public key.
+In Atlas create or select a cluster that supports transactions. Under Network Access add only the VPS's actual outbound public IP as a /32. Confirm the egress address with your provider if NAT is involved. Allow outbound traffic to the cluster.
 
-Grant write access only if the VPS genuinely needs to push code. For deployment, read-only access is normally sufficient.
+1. Under Database Access create a password-authenticated database user with readWrite on my_database only. Generate a long random password in your password manager.
+2. Choose Connect → Drivers → Node.js. Copy the supplied SRV connection string into the password manager. Insert the database name between the final slash and the query string. Preserve the supplied cluster hostname, authentication source and options. Percent-encode special characters in username and password once. A random 64-character hexadecimal password avoids encoding issues.
+3. Enable backups on a supported tier, set retention and schedule a test restore to a separate cluster. If backups are unavailable, arrange a verified external backup before accepting real data.
 
-## 9.2 Test GitHub access
+**Checkpoint** — Wait for the cluster and IP rule to become active. Use this URI in step 10. Step 11 tests Prisma connectivity. Continue to 09.
+
+</details>
+
+<details>
+<summary>08B · Local MongoDB users only — install and secure MongoDB 8.0</summary>
+
+A single-member replica set supports Prisma transactions but cannot survive host loss. On x86, verify AVX support. For ARM, confirm CPU compatibility in the [MongoDB production notes](https://www.mongodb.com/docs/manual/administration/production-notes/). Use a supported platform or Atlas if unsure.
 
 ```bash
-ssh -T git@github.com
+dpkg --print-architecture
+lscpu | grep -E 'Architecture|avx'
+curl -fsSL https://pgp.mongodb.com/server-8.0.asc -o ~/mongo-8.asc
+gpg --show-keys --fingerprint ~/mongo-8.asc
 ```
 
-Verify GitHub's displayed host fingerprint before accepting it.
-
-A successful authentication response confirms that the key is recognized. GitHub may state that shell access is not provided; this is normal.
-
-**Checkpoint:** GitHub SSH authentication must work before cloning a private repository.
-
----
-
-# 10. Install and configure Nginx
-
-Install Nginx:
+Compare with the official key. Expected fingerprint at preparation time is `4B0752C1BCA238C0B4EE14DC41DE058A4E7DCA05`. Investigate a mismatch before proceeding.
 
 ```bash
-sudo apt install -y nginx
-```
-
-Enable it at startup:
-
-```bash
-sudo systemctl enable nginx
-```
-
-Start it:
-
-```bash
-sudo systemctl start nginx
-```
-
-Check its status:
-
-```bash
-sudo systemctl status nginx --no-pager
-```
-
-Check the configuration:
-
-```bash
-sudo nginx -t
-```
-
-Open your VPS IP in a browser:
-
-```text
-http://YOUR_VPS_IP
-```
-
-You should see the default Nginx page, assuming the provider firewall also permits HTTP.
-
-**Checkpoint:** Nginx must be active and its configuration test must pass.
-
----
-
-# 11. Install MongoDB Community Edition (self-hosted option)
-
-Skip this entire section if your application uses MongoDB Atlas or another managed MongoDB provider.
-
-This section installs MongoDB 8.0 on Ubuntu 24.04.
-
-MongoDB documentation:  
-https://www.mongodb.com/docs/v8.0/tutorial/install-mongodb-on-ubuntu/
-
-## 11.1 Add the official MongoDB repository key
-
-```bash
-curl -fsSL https://pgp.mongodb.com/server-8.0.asc | \
-  sudo gpg -o /usr/share/keyrings/mongodb-server-8.0.gpg \
-  --dearmor
-```
-
-Add the Ubuntu 24.04 repository:
-
-```bash
-echo "deb [ arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] https://repo.mongodb.org/apt/ubuntu noble/mongodb-org/8.0 multiverse" | \
-  sudo tee /etc/apt/sources.list.d/mongodb-org-8.0.list
-```
-
-Update package information:
-
-```bash
-sudo apt update
-```
-
-Install MongoDB:
-
-```bash
-sudo apt install -y mongodb-org
-```
-
-Enable MongoDB:
-
-```bash
-sudo systemctl enable mongod
-```
-
-Start MongoDB:
-
-```bash
-sudo systemctl start mongod
-```
-
-Check:
-
-```bash
-sudo systemctl status mongod --no-pager
-```
-
-## 11.2 Create a secure MongoDB keyfile
-
-A replica set with access control requires internal member authentication. For a single-node setup, configure a keyfile before initializing the replica set.
-
-Generate the keyfile:
-
-```bash
-sudo openssl rand -base64 756 | sudo tee /etc/mongodb-keyfile > /dev/null
-```
-
-Set ownership and permissions:
-
-```bash
+gpg --dearmor < ~/mongo-8.asc | sudo tee /usr/share/keyrings/mongodb-server-8.0.gpg >/dev/null
+sudo chmod 644 /usr/share/keyrings/mongodb-server-8.0.gpg
+echo 'deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg] https://repo.mongodb.org/apt/ubuntu noble/mongodb-org/8.0 multiverse' | sudo tee /etc/apt/sources.list.d/mongodb-org-8.0.list
+sudo apt update && sudo apt install -y mongodb-org
+sudo systemctl stop mongod
+sudo cp -an /etc/mongod.conf /etc/mongod.conf.original
+sudo sh -c 'set -Ce; umask 077; openssl rand -base64 756 > /etc/mongodb-keyfile'
 sudo chown mongodb:mongodb /etc/mongodb-keyfile
 sudo chmod 400 /etc/mongodb-keyfile
-```
-
-## 11.3 Configure MongoDB
-
-Open the MongoDB configuration:
-
-```bash
 sudo nano /etc/mongod.conf
 ```
 
-Ensure the relevant configuration contains these settings. Preserve the existing storage and logging settings.
+**FILE · /etc/mongod.conf** — Keep existing storage and logging settings. Edit existing sections in place, including commented headings. Each top-level key must occur once. Use spaces only. Never regenerate an existing replica keyfile.
 
 ```yaml
 net:
   port: 27017
   bindIp: 127.0.0.1
-
 security:
+  authorization: enabled
   keyFile: /etc/mongodb-keyfile
-
 replication:
   replSetName: rs0
 ```
 
-The keyfile enables internal authentication and client access control. MongoDB's localhost exception allows the first administrator to be created before normal user authentication is established.
-
-Restart MongoDB:
+**VPS · B**
 
 ```bash
-sudo systemctl restart mongod
+sudo systemctl daemon-reload
+sudo systemctl enable --now mongod
+sudo systemctl is-active mongod
+sudo ss -ltnp | grep 27017
 ```
 
-Verify:
+Expect active and 127.0.0.1 only. Now open the database shell.
 
 ```bash
-sudo systemctl status mongod --no-pager
+mongosh --host 127.0.0.1
 ```
 
-If MongoDB fails to start, stop here and inspect:
-
-```bash
-sudo journalctl -u mongod -n 100 --no-pager
-```
-
-## 11.4 Initialize the replica set
-
-Open MongoDB Shell:
-
-```bash
-mongosh
-```
-
-Run:
+**MONGOSH**, initialize once on a new installation with no users. MongoDB's localhost exception permits the first administrator setup.
 
 ```javascript
-rs.initiate({
-  _id: "rs0",
-  members: [
-    { _id: 0, host: "localhost:27017" }
-  ]
-});
+rs.initiate({_id:"rs0", members:[{_id:0,host:"localhost:27017"}]})
 ```
 
-Wait for the replica set to elect its primary.
-
-Check:
+Wait a few seconds. Repeat only this check until true.
 
 ```javascript
-rs.status();
+db.hello().isWritablePrimary
 ```
 
-Then:
-
-```javascript
-db.hello();
-```
-
-The result should indicate that the node is primary.
-
-## 11.5 Create the first administrator
-
-While connected locally and before any MongoDB user exists, create the first administrator:
+Generate three independent random passwords in your password manager for siteAdmin, appUser and backupUser. Use 64 random hexadecimal characters for appUser. Paste each password only when prompted. Run the following blocks one at a time.
 
 ```javascript
 use admin
-
-db.createUser({
-  user: "serverAdmin",
-  pwd: passwordPrompt(),
-  roles: [
-    { role: "root", db: "admin" }
-  ]
-});
+db.createUser({user:"siteAdmin",pwd:passwordPrompt(),roles:[{role:"root",db:"admin"}]})
 ```
-
-Enter a unique, strong password when prompted.
-
-Authenticate:
 
 ```javascript
-db.auth("serverAdmin", passwordPrompt());
+db.auth("siteAdmin",passwordPrompt())
 ```
 
-Expected result:
-
-```text
-1
-```
-
-After creating the first user, the localhost exception closes. Keep the administrator credentials secure.
-
-## 11.6 Create an application database user
-
-Replace `my_database` with the actual database name:
+After authentication succeeds, create a separate read-only dump user and the application user.
 
 ```javascript
 use my_database
-
-db.createUser({
-  user: "appUser",
-  pwd: passwordPrompt(),
-  roles: [
-    { role: "readWrite", db: "my_database" }
-  ]
-});
+db.createUser({user:"backupUser",pwd:passwordPrompt(),roles:[{role:"read",db:"my_database"}]})
 ```
 
-Use a separate application user rather than connecting your application with the administrator account.
-
-Exit:
+```javascript
+db.createUser({user:"appUser",pwd:passwordPrompt(),roles:[{role:"readWrite",db:"my_database"}]})
+```
 
 ```javascript
 exit
 ```
 
-## 11.7 Verify authenticated access
-
-Run:
+**VPS · B** — Enter the application password when prompted. Expect a list of collections, possibly empty.
 
 ```bash
-mongosh --host 127.0.0.1 --port 27017 \
-  -u serverAdmin \
-  --authenticationDatabase admin \
-  -p
+mongosh 'mongodb://127.0.0.1:27017/my_database?authSource=my_database&replicaSet=rs0' -u appUser --eval 'db.getCollectionNames()' -p
 ```
 
-Enter the administrator password when prompted.
+If the server fails, check `sudo tail -60 /var/log/mongodb/mongod.log`. Never delete the data directory to fix startup.
 
-Check:
+</details>
 
-```javascript
-db.hello();
-```
+## 09 · Check whether Redis is required
 
-Exit:
+If the app does not use Redis, continue to 10. Otherwise complete the section below.
 
-```javascript
-exit
-```
+<details>
+<summary>Redis or BullMQ users only — install Redis</summary>
 
-MongoDB should remain bound to `127.0.0.1`. Do not expose port `27017` publicly.
-
-> **Production note:** This is a single-node replica set, not a highly available database cluster. MongoDB recommends X.509 certificates over keyfiles for production replica-set internal authentication. Consider Atlas or a properly managed multi-node deployment for critical production data.
-
----
-
-# 12. Install Redis (optional)
-
-Skip this section if your application does not use Redis.
-
-Install:
+**VPS · B** — Skip if the project uses neither Redis nor BullMQ. This setup assumes a dedicated host with trusted local users. For a shared host use Redis ACLs and configure credentials in every client.
 
 ```bash
 sudo apt install -y redis-server
-```
-
-Open the configuration:
-
-```bash
+sudo cp -an /etc/redis/redis.conf /etc/redis/redis.conf.original
 sudo nano /etc/redis/redis.conf
 ```
 
-Confirm that Redis is bound to localhost:
+Edit the existing directives. For durable BullMQ jobs use the following settings. Monitor memory and disk, since noeviction rejects writes when the memory limit is reached.
 
 ```text
-bind 127.0.0.1 ::1
-```
-
-Confirm protected mode:
-
-```text
+bind 127.0.0.1
 protected-mode yes
+appendonly yes
+appendfsync everysec
+maxmemory-policy noeviction
 ```
-
-Do not configure Redis to listen publicly.
-
-Restart:
-
-```bash
-sudo systemctl restart redis-server
-```
-
-Enable at startup:
 
 ```bash
 sudo systemctl enable redis-server
-```
-
-Test:
-
-```bash
+sudo systemctl restart redis-server
 redis-cli ping
+redis-cli CONFIG GET maxmemory-policy
+sudo ss -ltnp | grep 6379
 ```
 
-Expected:
+**Checkpoint** — Expect PONG, noeviction and loopback only. AOF can lose recent writes. Back up queue data separately if jobs cannot be reconstructed. Avoid mixing evictable cache data with persistent jobs on this instance.
 
-```text
-PONG
-```
+</details>
 
-If your application requires Redis authentication, configure a strong ACL or password and use the matching credentials in the application's environment variables. Do not expose port `6379` publicly.
+## 10 · Create the shared environment file
 
----
-
-# 13. Create the application directory
-
-**Run as deploy:**
+**VPS · B** — Keep credentials out of shell history, source control and PM2 configuration.
 
 ```bash
-mkdir -p ~/apps
+umask 077
+touch ~/app/shared/.env
+chmod 600 ~/app/shared/.env
+nano ~/app/shared/.env
 ```
 
-Move into it:
+**FILE · ~/app/shared/.env** — Match the repository's exact variable names. In nano only, replace both CHANGE_ME values. For local MongoDB use the appUser password from 08B, never siteAdmin. For Atlas replace the whole DATABASE_URL value with the URI from 08A. Generate a separate signing secret of at least 32 random bytes in the password manager. Omit unused variables and supply any required mail, storage, callback and frontend settings.
 
-```bash
-cd ~/apps
-```
-
-Verify:
-
-```bash
-pwd
-```
-
-Expected:
-
-```text
-/home/deploy/apps
-```
-
-Clone your repository.
-
-For a private repository:
-
-```bash
-git clone git@github.com:YOUR_GITHUB_USERNAME/YOUR_REPOSITORY.git APP_NAME
-```
-
-Example:
-
-```bash
-git clone git@github.com:username/my-api.git my-api
-```
-
-Move into the application:
-
-```bash
-cd ~/apps/APP_NAME
-```
-
-Check the repository:
-
-```bash
-git status
-```
-
-Check the branch:
-
-```bash
-git branch --show-current
-```
-
-Confirm that you are on the intended production branch.
-
----
-
-# 14. Configure production environment variables
-
-Create the environment file:
-
-```bash
-nano .env
-```
-
-Example for an Express application:
-
-```env
+```dotenv
 NODE_ENV=production
+HOST=127.0.0.1
 PORT=5000
-
-DATABASE_URL="mongodb://appUser:YOUR_DATABASE_PASSWORD@127.0.0.1:27017/my_database?authSource=my_database&replicaSet=rs0"
-
-JWT_SECRET=REPLACE_WITH_A_LONG_RANDOM_SECRET
-```
-
-Add only the environment variables your application actually requires.
-
-For Redis, if used:
-
-```env
+DATABASE_URL="mongodb://appUser:CHANGE_ME@127.0.0.1:27017/my_database?authSource=my_database&replicaSet=rs0"
+JWT_SECRET="CHANGE_ME"
 REDIS_HOST=127.0.0.1
 REDIS_PORT=6379
 ```
 
-For a MongoDB Atlas deployment, use the connection string supplied by Atlas instead of the local MongoDB connection string.
-
-## 14.1 Protect the environment file
+Save the file and exit nano. Use simple KEY=value lines compatible with Node's --env-file and Prisma. Avoid shell expansion or interpolated values. Never source this file as a shell script. Keep a separate encrypted copy for recovery.
 
 ```bash
-chmod 600 .env
+stat -c '%a %U' ~/app/shared/.env
+node --env-file="$HOME/app/shared/.env" -e 'if(!process.env.DATABASE_URL || require("fs").readFileSync(process.env.HOME+"/app/shared/.env","utf8").includes("CHANGE_ME")) throw Error("Finish .env"); console.log("Basic check passed")'
 ```
 
-Verify:
+**Checkpoint** — Expect 600 deploy and Basic check passed. This checks presence only. Validate the actual required variables against the application.
+
+## 11 · Build a release in isolation
+
+**VPS · B** — Create the preparation script once. The following helper fetches the selected branch and records a candidate only after preparing a clean checkout. Keep this shell open for the remaining build steps.
 
 ```bash
-ls -la .env
+cat > ~/app/prepare <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$HOME/app/source"
+git fetch origin DEPLOY_BRANCH
+sha=$(git rev-parse FETCH_HEAD)
+dir="$HOME/app/releases/$(date -u +%Y%m%dT%H%M%SZ)-${sha:0:10}"
+git worktree add --detach "$dir" "$sha"
+cd "$dir"
+test ! -e .env && test ! -L .env || { echo "Unexpected .env"; exit 1; }
+ln -s "$HOME/app/shared/.env" .env
+printf '%s\n' "$dir" > "$HOME/app/candidate"
+git log -1 --oneline
+EOF
+chmod 700 ~/app/prepare
 ```
 
-Make sure `.env` is excluded from Git:
+### 11.1 · Prepare the first checkout
+
+Run this part on every release. **Stop on error** so an older candidate cannot be deployed by mistake. Verify the displayed commit against the approved GitHub commit before running install scripts.
 
 ```bash
-git check-ignore .env
+~/app/prepare && cd "$(cat ~/app/candidate)" && pwd
 ```
 
-If it is not ignored, add it to `.gitignore`:
+### 11.2 · Install dependencies
+
+Use the repository's lockfile. This helper selects one package manager, installs development dependencies for the build and uses the project’s own Prisma CLI. For pnpm and Yarn, confirm package.json pins the packageManager version. Use a node_modules installation. Stop if multiple lockfiles exist.
 
 ```bash
-echo ".env" >> .gitignore
+cat > ~/app/build <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(cat "$HOME/app/candidate")"
+[[ "$PWD" == "$HOME/app/releases/"* ]]
+test -r .env
+shopt -s nullglob
+files=()
+for f in package-lock.json pnpm-lock.yaml yarn.lock; do
+  if [[ -f "$f" ]]; then files+=("$f"); fi
+done
+[[ ${#files[@]} == 1 ]] || { echo "Expected exactly one lockfile"; exit 1; }
+case "${files[0]}" in
+  package-lock.json) npm ci --include=dev; build=(npm run build) ;;
+  *)
+    node -e 'if (!require("./package.json").packageManager) process.exit(1)'
+    corepack enable
+    if [[ -f pnpm-lock.yaml ]]; then
+      pnpm install --frozen-lockfile
+      build=(pnpm run build)
+    else
+      case "$(yarn --version)" in
+        1.*) yarn install --frozen-lockfile ;;
+        *) yarn install --immutable ;;
+      esac
+      build=(yarn build)
+    fi ;;
+esac
+test -x ./node_modules/.bin/prisma
+./node_modules/.bin/prisma validate
+./node_modules/.bin/prisma generate
+"${build[@]}"
+test -s ENTRY_FILE
+node --check ENTRY_FILE
+echo "Build ready"
+EOF
+chmod 700 ~/app/build
+~/app/build
 ```
 
-Never commit `.env`, database passwords, private keys, JWT secrets or other credentials.
+**Checkpoint** — Expect Build ready. If output differs, inspect `find dist -name '*.js' | head -30` and the production script. Fix the entry path throughout. Run tests against a separate test database.
 
-## 14.2 Generate a secure secret
+### 11.3 · Initialize the empty database once
 
-You can generate a random secret using:
+**VPS · B** — Confirm the database name and host match the new database you chose. Verify prisma/schema.prisma reads DATABASE_URL and that no other database override is configured. This check masks credentials.
 
 ```bash
-openssl rand -base64 48
+cd "$(cat ~/app/candidate)" && node --env-file=.env -e 'const u=new URL(process.env.DATABASE_URL); console.log(u.hostname,u.pathname)'
 ```
 
-Copy the output into the appropriate environment variable.
-
-**Checkpoint:** The application must have all required production environment variables before building or starting.
-
----
-
-# 15. Install project dependencies and build
-
-First, inspect the repository:
+**Stop** if the target is unfamiliar, includes existing data or points at another environment. Expect your chosen host and /my_database. Prisma Migrate does not support MongoDB. Review the schema, then create the initial collections and indexes. Decline any reset or data-loss prompt.
 
 ```bash
-ls -la
+./node_modules/.bin/prisma db push
 ```
 
-Check which package manager the project uses.
+**Pass** — Prisma reports the database is in sync. If it fails, do not start PM2.
 
-| Lockfile | Package manager |
-|---|---|
-| `package-lock.json` | npm |
-| `pnpm-lock.yaml` | pnpm |
-| `yarn.lock` | Yarn |
+## 12 · Start the API with PM2
 
-Do not mix package managers or delete a lockfile to make installation work.
-
-## 15.1 npm project
-
-If the repository has `package-lock.json`:
+**VPS · B** — Create this helper once. It starts the selected absolute release path. The directory must contain a verified build. A replacement briefly interrupts service. Use a maintenance window. No secrets go in the command line.
 
 ```bash
-npm ci
+cat > ~/app/activate <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+dir=$(realpath -e "${1:?Pass a release path}")
+[[ "$dir" == "$HOME/app/releases/"* ]]
+cd "$dir"
+test -s ENTRY_FILE
+test -r .env
+node --check ENTRY_FILE
+if pm2 describe my-api >/dev/null 2>&1; then
+  pm2 delete my-api
+fi
+pm2 start "$dir/ENTRY_FILE" --name my-api --cwd "$dir" \
+  --node-args="--env-file=$HOME/app/shared/.env" --time --restart-delay 3000
+EOF
+chmod 700 ~/app/activate
+~/app/activate "$(cat ~/app/candidate)"
 ```
 
-Build:
+**VPS · B** — Wait for startup. Run these checks twice, about 15 seconds apart.
 
 ```bash
-npm run build
+pm2 status
+pm2 logs my-api --lines 30 --nostream
+sudo ss -ltnp | grep ':5000 '
+curl -sS -i --max-time 10 http://127.0.0.1:5000/HEALTH_ROUTE
 ```
 
-## 15.2 pnpm project
-
-If the repository has `pnpm-lock.yaml`, enable Corepack and activate the pnpm version required by the project:
+**Checkpoint** — Expect online, stable restart count, 127.0.0.1:5000 and HTTP 200 with your expected body. If you see 0.0.0.0 or [::], fix the listener in source and rebuild. If it fails, stop here and use step 20. On first success record the running path.
 
 ```bash
-corepack enable
+cp ~/app/candidate ~/app/live
+pm2 startup systemd
 ```
 
-If the project specifies a `packageManager` field in `package.json`, use that version.
-
-Then:
+PM2 prints a sudo command containing the exact Node path. Confirm the generated line includes `-u deploy --hp /home/deploy`. Copy the entire printed sudo command into B and execute it once. Then save the process list as deploy.
 
 ```bash
-pnpm install --frozen-lockfile
+pm2 save && sudo systemctl is-enabled pm2-deploy
 ```
 
-Build:
+Expect enabled. Install PM2 log rotation and verify the module comes online.
 
 ```bash
-pnpm build
+pm2 install pm2-logrotate &&
+pm2 set pm2-logrotate:max_size 10M &&
+pm2 set pm2-logrotate:retain 7 &&
+pm2 save && pm2 status
 ```
 
-## 15.3 Yarn project
+**Checkpoint** — Expect the API and rotation module online. Protect ~/.pm2 and redact logs before sharing. PM2 dumps and logs may contain sensitive data.
 
-If the repository has `yarn.lock`, use the Yarn version specified by the project.
+## 13 · Route the domain through Nginx
 
-For modern Yarn:
+**VPS · B** — Check DNS before requesting a certificate. Both resolvers should return the VPS address. AAAA should be empty for this IPv4 setup.
 
 ```bash
-corepack enable
-yarn install --immutable
-yarn build
+dig +short A API_HOSTNAME @1.1.1.1
+dig +short A API_HOSTNAME @8.8.8.8
+dig +short AAAA API_HOSTNAME
 ```
 
-For Yarn Classic, use its corresponding frozen-lockfile installation command.
-
-**Checkpoint:** The production build must complete successfully. Do not continue with a failed build.
-
----
-
-# 16. Configure Prisma and MongoDB
-
-Skip this section if the application does not use Prisma.
-
-Check the Prisma version:
+If DNS matches, install the web server and certificate client.
 
 ```bash
-npx prisma -v
+sudo apt install -y nginx certbot python3-certbot-nginx
+sudo systemctl enable --now nginx
 ```
 
-Generate the Prisma Client:
+Create the site once. The quoted EOF keeps Nginx variables intact. Only the health route is exposed during certificate setup. The proxy settings include WebSocket upgrades for later. The single public proxy overwrites incoming forwarding headers. Adjust the request size and timeout only if needed.
 
 ```bash
-npx prisma generate
-```
-
-For Prisma with MongoDB, use the project's intended schema synchronization procedure. MongoDB does not use Prisma Migrate in the same way as relational databases.
-
-For a project that manages its MongoDB schema through Prisma:
-
-```bash
-npx prisma db push
-```
-
-Review the proposed schema changes and confirm that the production database is the intended target before applying them.
-
-**Important:**
-
-- Do not blindly run database schema changes against a production database.
-- Take a database backup before a schema change.
-- Do not use `prisma migrate deploy` as the MongoDB schema deployment command.
-- Prisma 7 projects may use `prisma.config.ts` for configuration. Follow the configuration conventions of the installed Prisma version.
-- Confirm that the Prisma datasource provider is configured for MongoDB.
-
-Check the generated client and build again if required by the project.
-
----
-
-# 17. Configure PM2
-
-PM2 keeps Node.js applications running and can restore processes after a server reboot.
-
-Check the application's production scripts:
-
-```bash
-cat package.json
-```
-
-For a typical Express + TypeScript application, the production start script may look like:
-
-```json
-{
-  "scripts": {
-    "build": "tsc",
-    "start": "node dist/server.js"
-  }
+sudo tee /etc/nginx/sites-available/my-api >/dev/null <<'EOF'
+map $http_upgrade $api_connection {
+    default upgrade;
+    '' close;
 }
-```
+server {
+    listen 80;
+    server_name API_HOSTNAME;
+    client_max_body_size 10m;
 
-The actual entry point depends on the project's build output. Do not assume it is always `dist/server.js`.
-
-## 17.1 Create the PM2 ecosystem file
-
-From the application root:
-
-```bash
-nano ecosystem.config.cjs
-```
-
-Example:
-
-```javascript
-module.exports = {
-  apps: [
-    {
-      name: "my-api",
-      cwd: "/home/deploy/apps/my-api",
-      script: "dist/server.js",
-      interpreter: "node",
-      instances: 1,
-      exec_mode: "fork",
-
-      env_production: {
-        NODE_ENV: "production",
-        PORT: 5000
-      },
-
-      autorestart: true,
-      watch: false,
-      max_memory_restart: "500M",
-
-      time: true,
-      merge_logs: true
+    location / { return 404; }
+    location = /HEALTH_ROUTE {
+        proxy_pass http://127.0.0.1:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $api_connection;
+        proxy_read_timeout 90s;
     }
-  ]
-};
+}
+EOF
+sudo ln -s /etc/nginx/sites-available/my-api /etc/nginx/sites-enabled/my-api
+sudo nginx -t && sudo systemctl reload nginx
+curl -i -H 'Host: API_HOSTNAME' http://127.0.0.1/HEALTH_ROUTE
 ```
 
-Adjust the following to match the actual project:
-
-- `name`
-- `cwd`
-- `script`
-- `PORT`
-- `max_memory_restart`
-
-Do not add secrets to this file. Keep them in `.env` or your configured secrets system.
-
-If your application uses a different entry point, update the `script` path.
-
-## 17.2 Start the application
+**LOCAL** — Test public routing from outside the VPS. Send no credentials over plain HTTP.
 
 ```bash
-pm2 start ecosystem.config.cjs --env production
+curl -i --max-time 15 http://API_HOSTNAME/HEALTH_ROUTE
 ```
 
-Check:
+**Checkpoint** — Expect the same HTTP 200 body both times. If the default welcome page appears, check server_name and the enabled symlink. Keep the API restricted to this health route until TLS works.
+
+## 14 · Enable HTTPS and verify renewal
+
+**VPS · B** — Back up the working HTTP configuration. Review the Let's Encrypt terms when prompted. Request only the hostname already tested.
 
 ```bash
-pm2 status
+sudo cp -an /etc/nginx/sites-available/my-api /root/my-api.before-tls
+sudo certbot --nginx -d API_HOSTNAME --email CERT_EMAIL --redirect
 ```
 
-View logs:
-
 ```bash
-pm2 logs my-api --lines 100
+sudo nginx -t
+sudo certbot certificates
+sudo systemctl enable --now certbot.timer
+systemctl list-timers certbot.timer
+sudo certbot renew --dry-run
 ```
 
-Check the local application port:
+**LOCAL**
 
 ```bash
-curl -i http://127.0.0.1:5000
+curl -sS -D - -o /dev/null http://API_HOSTNAME/HEALTH_ROUTE
+curl -i --max-time 15 https://API_HOSTNAME/HEALTH_ROUTE
 ```
 
-Use a real health-check endpoint if the application has one:
+**Checkpoint** — Expect a permanent redirect to HTTPS, valid TLS, HTTP 200 and successful simulated renewal.
+
+### 14.1 · Open the rest of the API over HTTPS
+
+**VPS · B** — Confirm production credentials, authorization rules and any required CORS restrictions are in place. Save the working HTTPS config and open the file.
 
 ```bash
-curl -i http://127.0.0.1:5000/health
-```
-
-A `404` on `/` does not necessarily mean the server failed. Verify the endpoint your application actually implements.
-
-**Checkpoint:** The application must start under PM2 and respond on its local port before configuring Nginx.
-
-## 17.3 Enable PM2 startup on reboot
-
-Run:
-
-```bash
-pm2 startup
-```
-
-PM2 will display a command containing the correct Node.js path and user information.
-
-Copy and execute the exact command it prints. It normally resembles:
-
-```bash
-sudo env PATH=$PATH:/home/deploy/.nvm/versions/node/YOUR_NODE_VERSION/bin pm2 startup systemd -u deploy --hp /home/deploy
-```
-
-Do not copy the example version path literally. Use the command generated by PM2.
-
-Save the current process list:
-
-```bash
-pm2 save
-```
-
-Verify:
-
-```bash
-pm2 status
-```
-
-PM2 startup documentation:  
-https://pm2.keymetrics.io/docs/usage/startup/
-
----
-
-# 18. Configure Nginx as a reverse proxy
-
-This example assumes:
-
-- Backend domain: `api.example.com`
-- Node.js port: `5000`
-- Application process: `my-api`
-
-Replace these values with your actual configuration.
-
-## 18.1 Create the Nginx server block
-
-```bash
+sudo cp -an /etc/nginx/sites-available/my-api /root/my-api.health-only
 sudo nano /etc/nginx/sites-available/my-api
 ```
 
-Add:
+**FILE** — Find the two adjacent lines below in the server block containing the TLS certificate.
 
 ```nginx
-server {
-    listen 80;
-    listen [::]:80;
+    location / { return 404; }
+    location = /HEALTH_ROUTE {
+```
 
-    server_name api.example.com;
+Replace both lines with this single line. Keep the proxy settings, braces and Certbot changes intact.
 
+```nginx
     location / {
-        proxy_pass http://127.0.0.1:5000;
-
-        proxy_http_version 1.1;
-
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-
-        proxy_read_timeout 300s;
-        proxy_send_timeout 300s;
-    }
-}
 ```
 
-This configuration supports HTTP reverse proxying and common WebSocket upgrade requests. If your application does not use WebSockets, the upgrade headers can be omitted.
-
-For Socket.IO or another WebSocket library, verify that its path and proxy behavior match the application's configuration.
-
-## 18.2 Enable the site
-
-Create the symbolic link:
+**VPS · B** — Save and exit. Test before reloading.
 
 ```bash
-sudo ln -s /etc/nginx/sites-available/my-api /etc/nginx/sites-enabled/my-api
+sudo nginx -t && sudo systemctl reload nginx
 ```
 
-If the link already exists, inspect it instead of creating a duplicate.
-
-Test the Nginx configuration:
+**LOCAL** — Verify the redirect and HTTPS response again.
 
 ```bash
-sudo nginx -t
+curl -sS -D - -o /dev/null http://API_HOSTNAME/HEALTH_ROUTE
+curl -i --max-time 15 https://API_HOSTNAME/HEALTH_ROUTE
 ```
 
-Only if the test succeeds, reload Nginx:
+**Pass** — HTTP redirects and HTTPS returns 200. Test a separate application route using the intended client. Confirm a protected endpoint denies unauthenticated access. Keep port 80 open for redirects and HTTP validation. Set an independent expiry alert.
+
+## 15 · Check background jobs and create test data
+
+If the API has no separate worker, leave the next section closed. Everyone must complete the test below it.
+
+<details>
+<summary>BullMQ only — start and verify the worker</summary>
+
+**VPS · B** — Complete step 09 first. Check the compiled file in your project and replace the example worker path. The worker must use the same Redis endpoint, queue name and prefix as the producer. Implement graceful job shutdown and idempotent retries. Test only with a harmless job.
 
 ```bash
-sudo systemctl reload nginx
-```
-
-Check:
-
-```bash
-sudo systemctl status nginx --no-pager
-```
-
-## 18.3 Test the domain before SSL
-
-Once DNS is pointing to the VPS, test:
-
-```bash
-curl -I http://api.example.com
-```
-
-If you receive a `502 Bad Gateway`, check:
-
-```bash
+dir=$(cat ~/app/live)
+worker=dist/workers/reminder.worker.js
+test -s "$dir/$worker" && pm2 start "$dir/$worker" --name my-api-worker \
+  --cwd "$dir" --node-args="--env-file=$HOME/app/shared/.env" --time
+pm2 logs my-api-worker --lines 30 --nostream
 pm2 status
-pm2 logs my-api --lines 100
-sudo tail -n 100 /var/log/nginx/error.log
 ```
 
-A 502 commonly means that Nginx cannot reach the application on its configured local port.
+After confirming the job completed once, run `pm2 save`.
 
----
+</details>
 
-# 19. Configure DNS
+**Application** — Sign in with a test account over HTTPS. Use the normal application interface or your documented API client to create one harmless record. Read it back, note its collection and identifier and leave it in place through the backup and reboot tests. Do not enter real customer data.
 
-Open your domain registrar or DNS provider.
+**Pass** — The same record loads in a fresh session. If you cannot read it, stop and check the application and database logs.
 
-Create the following DNS record for the backend:
+## 16 · Back up and rehearse recovery
 
-| Type | Name | Value |
-|---|---|---|
-| A | `api` | `YOUR_VPS_IP` |
+Complete the section matching your choice in 08.
 
-For a root domain:
+<details>
+<summary>08A · Atlas backup and restore</summary>
 
-| Type | Name | Value |
-|---|---|---|
-| A | `@` | `YOUR_VPS_IP` |
+**Atlas** — In your cluster's Backup view verify the latest successful snapshot, retention and restore permissions. Restore to a separate test cluster, point an isolated app instance at it and verify known records. Record recovery time. Confirm the record from 15 exists in the restored cluster.
 
-For `www`:
+</details>
 
-| Type | Name | Value |
-|---|---|---|
-| A | `www` | `YOUR_VPS_IP` |
+<details>
+<summary>08B · Local MongoDB backup, daily timer and restore drill</summary>
 
-Only create an AAAA record if your VPS has working public IPv6 connectivity and the IPv6 firewall is configured correctly.
+**Local MongoDB** — This example backs up only my_database. A collection dump during writes may be inconsistent. Pause all writers, including workers, for a coordinated backup before schema changes. For continuous writes use an appropriate consistent snapshot or replica-set backup strategy. The nightly example assumes a quiet window. It excludes users, Redis, uploads and configuration.
 
-Check DNS propagation from the VPS:
+**VPS · B** — Create a protected database tools config. Use the backupUser password from 08B. Keep the quotes and use a hexadecimal password.
 
 ```bash
-dig +short api.example.com
+umask 077
+mkdir -p ~/backups
+chmod 700 ~/backups
+touch ~/app/shared/dump.yml
+chmod 600 ~/app/shared/dump.yml
+nano ~/app/shared/dump.yml
 ```
 
-The result should include your VPS public IP.
+**FILE · ~/app/shared/dump.yml**
 
-If `dig` is unavailable:
+```yaml
+password: "CHANGE_ME"
+```
+
+**VPS · B** — Use a systemd timer independent of NVM. The helper publishes a completed archive only after a successful dump and gzip check.
 
 ```bash
-sudo apt install -y dnsutils
+cat > ~/app/backup <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+out="$HOME/backups/my_database-$(date -u +%Y%m%dT%H%M%SZ).gz"
+mongodump --config="$HOME/app/shared/dump.yml" --host=127.0.0.1 \
+  --username=backupUser --authenticationDatabase=my_database \
+  --db=my_database --gzip --archive="$out.partial"
+gzip -t "$out.partial"
+mv "$out.partial" "$out"
+echo "$out"
+EOF
+chmod 700 ~/app/backup
+~/app/backup
 ```
 
-**Checkpoint:** Do not request an SSL certificate until the domain resolves to the correct VPS address and HTTP access works.
-
----
-
-# 20. Install SSL with Certbot
-
-Install Certbot using the recommended installation method for Ubuntu and Nginx.
-
-For the Snap-based installation:
+Expect a completed path. Verify there are real collections in the dump. Schedule daily at 02:15 UTC.
 
 ```bash
-sudo snap install --classic certbot
+sudo tee /etc/systemd/system/api-backup.service >/dev/null <<'EOF'
+[Unit]
+Description=Dump application MongoDB database
+After=mongod.service
+[Service]
+Type=oneshot
+User=deploy
+ExecStart=/home/deploy/app/backup
+EOF
+sudo tee /etc/systemd/system/api-backup.timer >/dev/null <<'EOF'
+[Unit]
+Description=Daily application backup
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+Persistent=true
+[Install]
+WantedBy=timers.target
+EOF
+sudo systemctl daemon-reload
+sudo systemctl enable --now api-backup.timer
+sudo systemctl start api-backup.service
+sudo journalctl -u api-backup.service -n 15 --no-pager
+systemctl list-timers api-backup.timer
 ```
 
-Create the command link:
+**LOCAL** — For an immediate off-server copy, use an encrypted computer with adequate space. This copies all completed archives. A manual copy alone does not automate off-site protection.
 
 ```bash
-sudo ln -s /snap/bin/certbot /usr/local/bin/certbot
+umask 077
+mkdir -p ~/vps-backups
+scp -i ~/.ssh/vps_prod 'deploy@VPS_IPV4:/home/deploy/backups/*.gz' ~/vps-backups/
+ls -lh ~/vps-backups
 ```
 
-If the link already exists, inspect it rather than recreating it.
-
-Request and install the certificate:
+**VPS · B — Restore drill** — Prefer an isolated test host with compatible MongoDB Database Tools. For a small local rehearsal the following VPS commands create a new database on the same server. Check free space first. Use the siteAdmin password. Never use --drop on production. Record the printed database name. Verify a known document, collection counts and indexes against the source at dump time.
 
 ```bash
-sudo certbot --nginx -d api.example.com
+cd "$HOME"
+archive=$(ls -1t "$HOME"/backups/my_database-*.gz | head -1)
+drill="restore_$(date -u +%Y%m%dT%H%M%SZ)"
+echo "$archive -> $drill"
+test -s "$archive" && mongorestore --host 127.0.0.1 --username siteAdmin \
+  --authenticationDatabase admin --gzip --archive="$archive" \
+  --nsInclude='my_database.*' --nsFrom='my_database.*' --nsTo="$drill.*" \
+  --stopOnError
 ```
-
-Follow the prompts and provide a valid email address.
-
-After completion, test:
 
 ```bash
-curl -I https://api.example.com
+mongosh "mongodb://127.0.0.1:27017/$drill?authSource=admin" -u siteAdmin \
+  --eval 'for (const c of db.getCollectionNames()) print(c, db.getCollection(c).countDocuments(), db.getCollection(c).getIndexes().length)' -p
 ```
 
-Verify automatic renewal:
+**VPS · B** — In the same shell, open the restored database with the admin password.
 
 ```bash
-sudo certbot renew --dry-run
+mongosh "mongodb://127.0.0.1:27017/$drill?authSource=admin" -u siteAdmin -p
 ```
 
-Certbot documentation:  
-https://certbot.eff.org/instructions
-
-**Checkpoint:** HTTPS must work and the renewal test must succeed.
-
----
-
-# 21. Deploying a Next.js application (optional)
-
-Skip this section if you are deploying only a backend API.
-
-For a Next.js application, install dependencies and build from its own project directory.
-
-Example:
-
-```bash
-npm ci
-npm run build
-```
-
-Check that the project has a production start script:
-
-```json
-{
-  "scripts": {
-    "build": "next build",
-    "start": "next start"
-  }
-}
-```
-
-Create a separate PM2 application configuration for Next.js.
-
-Example:
+**MONGOSH** — In the next line replace COLLECTION_NAME with the actual collection and TEST_ID with the recorded ID. This example assumes an ObjectId. Use a quoted string instead of ObjectId(...) for a string key.
 
 ```javascript
-module.exports = {
-  apps: [
-    {
-      name: "my-frontend",
-      cwd: "/home/deploy/apps/my-frontend",
-      script: "npm",
-      args: "run start",
-      interpreter: "none",
-
-      env_production: {
-        NODE_ENV: "production",
-        PORT: 3000
-      },
-
-      autorestart: true,
-      watch: false,
-      max_memory_restart: "700M"
-    }
-  ]
-};
+db.getCollection("COLLECTION_NAME").findOne({_id:ObjectId("TEST_ID")},{_id:1})
 ```
 
-Start it:
-
-```bash
-pm2 start ecosystem.config.cjs --env production
-```
-
-Check:
-
-```bash
-pm2 status
-```
-
-Test locally:
-
-```bash
-curl -I http://127.0.0.1:3000
-```
-
-Configure a separate Nginx server block for the frontend domain and proxy it to port `3000`.
-
-Do not expose port `3000` publicly.
-
----
-
-# 22. Deploying BullMQ workers (optional)
-
-If the application uses BullMQ, run workers as separate PM2 processes.
-
-For example, if the worker entry point is `dist/workers/reminder.worker.js`, add another PM2 application:
+Expect the same ID, then return to Bash.
 
 ```javascript
-{
-  name: "my-api-worker",
-  cwd: "/home/deploy/apps/my-api",
-  script: "dist/workers/reminder.worker.js",
-  interpreter: "node",
-  instances: 1,
-  exec_mode: "fork",
-
-  env_production: {
-    NODE_ENV: "production"
-  },
-
-  autorestart: true,
-  watch: false,
-  max_memory_restart: "400M"
-}
+exit
 ```
 
-The worker must use the same production environment and Redis configuration as the application.
+**Checkpoint** — Require zero restore failures and expected records. Restrict and remove rehearsal data after verifying its exact name. Schedule encrypted off-site backups through your provider or backup service, including uploads and protected configuration. Confirm a fresh remote copy and rehearse recovery from that copy on another host. Choose retention to meet recovery goals, for example 7 daily and 4 weekly copies. This timer has **no automatic pruning or remote transfer**. Monitor disk space, failed runs and the age of the last remote copy. Prune local archives only after verifying remote recovery.
 
-After updating the ecosystem file:
+</details>
+
+**Pass** — You have a successful restore, a scheduled backup and a verified copy outside the VPS. Store your environment settings and any uploads securely off the server too. Do not launch if you have only a local backup.
+
+## 17 · Reboot and prove the app comes back
+
+**VPS · B** — Save the running process list. Check the provider console still works. Reboot before inviting users. Your SSH session will disconnect.
 
 ```bash
-pm2 reload ecosystem.config.cjs --env production
+pm2 save && sudo reboot
 ```
 
-Verify:
+**LOCAL** — Wait for the provider to show the VPS is running. Reconnect from your computer. If the connection is refused while the server boots, wait and try again.
+
+```bash
+ssh -i ~/.ssh/vps_prod -o IdentitiesOnly=yes -o PasswordAuthentication=no deploy@VPS_IPV4
+```
+
+**VPS · B** — Check system services before running PM2 commands. If pm2-deploy is inactive, inspect the startup logs before manually starting anything.
+
+```bash
+systemctl is-active nginx pm2-deploy
+systemctl --failed
+```
+
+Expect two active results and no unexpected failures. Then check the application.
 
 ```bash
 pm2 status
-pm2 logs my-api-worker --lines 100
-```
-
-Use a separate worker process rather than starting the same worker logic inside every API instance unless the application is specifically designed for that behavior.
-
----
-
-# 23. Configure database backups
-
-A production database must have a backup strategy.
-
-For self-hosted MongoDB, use `mongodump` with an authenticated database account.
-
-Install the MongoDB Database Tools if they are not already installed.
-
-Create a protected backup directory:
-
-```bash
-sudo mkdir -p /var/backups/mongodb
-sudo chown deploy:deploy /var/backups/mongodb
-chmod 700 /var/backups/mongodb
-```
-
-A manual backup example:
-
-```bash
-mongodump \
-  --host 127.0.0.1 \
-  --port 27017 \
-  --username appUser \
-  --authenticationDatabase my_database \
-  --db my_database \
-  --out "/var/backups/mongodb/backup-$(date +%F-%H%M%S)" \
-  --password
-```
-
-Enter the database password when prompted.
-
-Do not put passwords directly into shell commands or scripts.
-
-A complete backup plan should include:
-
-1. Scheduled backups.
-2. Retention limits.
-3. Encrypted storage.
-4. An off-server or off-site copy.
-5. Regular restore tests.
-
-A backup stored only on the same VPS does not protect against VPS loss or disk failure.
-
-For MongoDB Atlas, configure and verify Atlas backups instead.
-
----
-
-# 24. Final deployment verification
-
-Run these checks after deployment.
-
-## 24.1 Operating system
-
-```bash
-lsb_release -a
-```
-
-## 24.2 Firewall
-
-```bash
 sudo ufw status verbose
+sudo ss -ltnp
+curl -i --max-time 10 http://127.0.0.1:5000/HEALTH_ROUTE
+cat ~/app/live
 ```
 
-## 24.3 SSH
-
-Confirm you can reconnect using the deploy account and SSH key.
-
-## 24.4 Node.js
+<details>
+<summary>Local MongoDB only — check database and backup timer</summary>
 
 ```bash
-node -v
-npm -v
+systemctl is-active mongod api-backup.timer
+systemctl list-timers api-backup.timer
 ```
 
-## 24.5 PM2
+Expect both active and a future backup time.
+
+</details>
+
+<details>
+<summary>Redis only — check Redis</summary>
 
 ```bash
-pm2 status
-pm2 logs --lines 100
-```
-
-## 24.6 Nginx
-
-```bash
-sudo nginx -t
-sudo systemctl status nginx --no-pager
-```
-
-## 24.7 MongoDB (if self-hosted)
-
-```bash
-sudo systemctl status mongod --no-pager
-```
-
-Check authenticated access and replica-set status.
-
-## 24.8 Redis (if installed)
-
-```bash
+systemctl is-active redis-server
 redis-cli ping
 ```
 
-Expected:
+Expect active and PONG.
 
-```text
-PONG
-```
+</details>
 
-## 24.9 SSL
+**LOCAL** — Use a separate terminal on your own computer for the final public test.
 
 ```bash
-sudo certbot renew --dry-run
+curl -sS -D - -o /dev/null http://API_HOSTNAME/HEALTH_ROUTE
+curl -i --max-time 15 https://API_HOSTNAME/HEALTH_ROUTE
 ```
 
-## 24.10 Public API
+### Final checklist
 
-```bash
-curl -i https://api.example.com/health
-```
+- [ ] A fresh deploy login and sudo work. Root and password SSH are disabled.
+- [ ] Only intended public ports are allowed. Node, local MongoDB and Redis listen on loopback.
+- [ ] PM2 shows the intended processes online without increasing restart counts. The local check returns 200.
+- [ ] HTTP redirects to HTTPS. HTTPS returns 200 and the correct body without certificate warnings.
+- [ ] Sign in again, read the test record from 15 and delete it through the application. Test uploads, cookies, CORS, WebSockets and jobs if used.
+- [ ] The backup restore worked. Set external uptime, certificate expiry, disk and backup failure alerts. Record the live release path and UTC time.
 
-Use the real health-check route implemented by your application.
+## Deployment complete
+
+**Stop here.** Once every applicable check passes, you can accept traffic. This is a single server with brief downtime on restarts and no automatic failover. The remaining sections are for later use.
 
 ---
 
-# 25. Standard deployment update procedure
+## 18 · Future releases only
 
-After the initial deployment, use this workflow to publish application updates.
+<details>
+<summary>Deploy an approved update</summary>
 
-**Run as deploy, from the application directory:**
+**VPS · B** — One operator at a time. Keep the last known good release. For changed secrets, preserve the previous values in the password manager. Shared .env changes affect all releases on restart. Back up before schema changes and keep old code compatible with new data. Use a maintenance window if writes must stop.
 
-```bash
-cd ~/apps/APP_NAME
-```
-
-Check the current state:
+1. Check `cat ~/app/live`, `pm2 describe my-api` and disk space. Confirm the live path matches the script location. Record the approved GitHub commit.
+2. Prepare the next release, verify the displayed Git commit against the approved one and build it.
 
 ```bash
-git status
+~/app/prepare && cd "$(cat ~/app/candidate)" && git log -1 --oneline
 ```
 
-Pull the intended production branch:
+Only after confirming the commit, run the saved build helper. Expect Build ready.
 
 ```bash
-git pull origin main
+~/app/build
 ```
 
-Install dependencies using the project's package manager and lockfile.
-
-For npm:
+3. Pause affected workers and coordinate any reviewed database work. When the new release is ready, switch the API.
 
 ```bash
-npm ci
+cp ~/app/live ~/app/previous && ~/app/activate "$(cat ~/app/candidate)"
 ```
 
-Build:
+4. Repeat step 12's local checks and step 14's HTTPS check. Verify a database operation. Replace any worker using step 15 and check it. For a worker, drain jobs, run `pm2 delete my-api-worker` and use the worker block in 15 with `dir=$(cat ~/app/candidate)` as its first line. Only after success record the release.
 
 ```bash
-npm run build
+cp ~/app/candidate ~/app/live && pm2 save
+cat ~/app/live
 ```
 
-If the application uses Prisma with MongoDB, review and run the intended production schema synchronization procedure when required.
+</details>
 
-For a typical single PM2 application:
+<details>
+<summary>Rollback only if a release fails</summary>
+
+If the new release fails, inspect the previous path first. Restore compatible environment values. If the old code cannot read the new schema, keep writes paused and follow the tested database recovery plan. Reverting code cannot undo data changes.
 
 ```bash
-pm2 reload ecosystem.config.cjs --env production
+cat ~/app/previous
+~/app/activate "$(cat ~/app/previous)"
 ```
 
-If reload cannot be used for the current process configuration:
+Repeat the health checks, restore matching workers using `dir=$(cat ~/app/previous)` in step 15 and verify service. Then record the recovered version.
 
 ```bash
-pm2 restart ecosystem.config.cjs --env production
+cp ~/app/previous ~/app/live && pm2 save
 ```
 
-Verify:
+Use `git -C ~/app/source worktree list` to review disk usage alongside `du -sh ~/app/releases/*`. Retire only verified unused releases with git worktree remove after reviewing generated and untracked files. Preserve all live and rollback paths, including worker paths. Keep user uploads outside worktrees.
+
+</details>
+
+## 19 · Optional Next.js server
+
+For a conventional next start project, use a separate hostname, directory, PM2 name and internal port if Express also runs on this VPS. The following example assumes a deployment of the frontend as the only app here, using the same selected port and hostname. It excludes static exports and Next.js output set to standalone.
+
+1. Follow steps 01–10, skipping Express code and unused database steps. Supply the real Next.js environment variables. Skip the DATABASE_URL check if unused. Never put secrets in NEXT_PUBLIC_ variables. Public variables are embedded at build time.
+2. Run the checkout preparation in 11.1. Skip the Express build helper and database initialization for a frontend without Prisma. Install dependencies with `npm ci --include=dev` for npm. Build with `npm run build && test -s .next/BUILD_ID`. Replace the dist file checks inside the activation helper with `test -s .next/BUILD_ID`. Replace the PM2 start command and its continuation line inside that helper with the following.
 
 ```bash
-pm2 status
-pm2 logs --lines 100
+pm2 start "$dir/node_modules/next/dist/bin/next" --name my-api --cwd "$dir" \
+  --time --restart-delay 3000 -- start -H 127.0.0.1 -p 5000
 ```
 
-Test the application:
+3. Continue with step 12. Use a dedicated /HEALTH_ROUTE route for checks. For an app without a database, back up its persistent content and configuration in 16. Repeat this custom build on updates instead of using ~/app/build. Next.js loads .env from the working directory. Verify the production build, dynamic pages and static assets. Use separate Nginx server blocks for separate hostnames and define the WebSocket map only once.
+
+## 20 · Diagnose from the inside out
+
+<details>
+<summary>SSH recovery — only if a fresh login failed after hardening</summary>
+
+**Recovery only** — If the new connection fails, use A or the provider console as root to move the new file aside and reload.
 
 ```bash
-curl -i http://127.0.0.1:5000/health
+mv /etc/ssh/sshd_config.d/00-production.conf /root/production.conf.disabled
+sshd -t && systemctl reload ssh
+ufw allow 22/tcp
 ```
 
-Then test the public HTTPS endpoint.
-
-Save the PM2 process list after intentional process configuration changes:
-
-```bash
-pm2 save
-```
-
-**Important:** Do not run a deployment update if the Git pull, dependency installation, build, or database change fails. Investigate first. For deployments with database changes, prepare a backup and rollback plan before applying them.
-
----
-
-# 26. Useful maintenance commands
-
-## PM2
-
-```bash
-pm2 status
-pm2 logs
-pm2 logs my-api --lines 100
-pm2 restart my-api
-pm2 reload my-api
-pm2 stop my-api
-pm2 monit
-pm2 save
-```
-
-## Nginx
-
-```bash
-sudo systemctl status nginx
-sudo systemctl restart nginx
-sudo systemctl reload nginx
-sudo nginx -t
-sudo tail -f /var/log/nginx/access.log
-sudo tail -f /var/log/nginx/error.log
-```
-
-## MongoDB
-
-```bash
-sudo systemctl status mongod
-sudo systemctl restart mongod
-sudo journalctl -u mongod -n 100 --no-pager
-```
-
-## Redis
-
-```bash
-sudo systemctl status redis-server
-sudo systemctl restart redis-server
-redis-cli ping
-```
-
-## Server resources
-
-```bash
-free -h
-df -h
-uptime
-top
-```
-
-Check listening ports:
-
-```bash
-sudo ss -tulpn
-```
-
-Check recent system errors:
-
-```bash
-sudo journalctl -p err -n 100 --no-pager
-```
-
----
-
-# 27. Common problems and troubleshooting
-
-## Problem: SSH connection refused
-
-Check:
-
-- VPS is running.
-- Correct IP and SSH port are being used.
-- Provider firewall permits SSH.
-- UFW permits SSH.
-- SSH service is running.
-
-Use your hosting provider's console if SSH access is lost.
-
-## Problem: Permission denied while cloning GitHub repository
-
-Check:
-
-```bash
-ssh -T git@github.com
-```
-
-Verify that the correct public key was added to the repository's deploy keys and that the private key is available to the `deploy` user.
-
-## Problem: `npm: command not found`
-
-Check whether NVM is loaded:
-
-```bash
-export NVM_DIR="$HOME/.nvm"
-[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-```
-
-Then:
-
-```bash
-node -v
-npm -v
-```
-
-## Problem: PM2 application keeps restarting
-
-Inspect:
-
-```bash
-pm2 logs --lines 200
-pm2 describe my-api
-```
-
-Check:
-
-- Production environment variables.
-- Application entry point.
-- Node.js version.
-- Build output.
-- Database connectivity.
-- Redis connectivity, if used.
-- Port conflicts.
-
-## Problem: Nginx returns 502 Bad Gateway
-
-Check:
-
-```bash
-pm2 status
-```
-
-Then:
-
-```bash
-curl -i http://127.0.0.1:5000
-```
-
-Inspect:
-
-```bash
-sudo tail -n 100 /var/log/nginx/error.log
-```
-
-Confirm that the Nginx upstream port matches the actual application port.
-
-## Problem: MongoDB does not start
-
-Inspect:
-
-```bash
-sudo journalctl -u mongod -n 100 --no-pager
-```
-
-Check:
-
-- MongoDB YAML configuration indentation.
-- Keyfile path.
-- Keyfile ownership and permissions.
-- Available disk space.
-- MongoDB service permissions.
-
-Do not delete MongoDB data files to solve a startup problem.
-
-## Problem: Prisma cannot connect to MongoDB
-
-Check:
-
-- `DATABASE_URL` is correct.
-- Credentials are URL-encoded where required.
-- The database user has the correct permissions.
-- `authSource` is correct.
-- The replica set is initialized.
-- The `replicaSet=rs0` parameter matches the actual replica-set name.
-- MongoDB is running and listening on the expected local address.
-
-## Problem: SSL certificate issuance fails
-
-Check:
-
-- DNS resolves to the VPS.
-- Port 80 is publicly reachable.
-- Nginx configuration passes `nginx -t`.
-- The domain is included in the Nginx `server_name`.
-- The provider firewall and UFW allow HTTP.
-
-Do not repeatedly request certificates while DNS or HTTP validation is broken.
-
----
-
-# 28. Production security checklist
-
-Before treating the VPS as production-ready, verify every applicable item:
-
-- [ ] Ubuntu 24.04 packages are updated.
-- [ ] Application runs under a non-root user.
-- [ ] SSH key authentication works.
-- [ ] Root SSH login is disabled.
-- [ ] Password-based SSH login is disabled.
-- [ ] UFW is enabled.
-- [ ] Provider firewall is configured.
-- [ ] Only required public ports are open.
-- [ ] MongoDB is not publicly exposed.
-- [ ] Redis is not publicly exposed.
-- [ ] Production secrets are not committed to Git.
-- [ ] `.env` permissions are restricted.
-- [ ] Database application user has limited privileges.
-- [ ] Nginx reverse proxy is working.
-- [ ] HTTPS is enabled.
-- [ ] Certificate renewal test succeeds.
-- [ ] PM2 restores processes after reboot.
-- [ ] Application and worker logs are accessible.
-- [ ] Database backups are configured.
-- [ ] Backups are stored off the VPS.
-- [ ] A database restore has been tested.
-- [ ] Disk space and memory are monitored.
-- [ ] Application deployment has a rollback procedure.
-
----
-
-# 29. Official documentation
-
-Use official documentation when a package, operating system, or framework changes its installation procedure.
-
-- Ubuntu Server: https://documentation.ubuntu.com/server/
-- MongoDB 8.0 on Ubuntu: https://www.mongodb.com/docs/v8.0/tutorial/install-mongodb-on-ubuntu/
-- MongoDB replica set with keyfile authentication: https://www.mongodb.com/docs/v8.0/tutorial/deploy-replica-set-with-keyfile-access-control/
-- Node Version Manager: https://github.com/nvm-sh/nvm
-- PM2 startup: https://pm2.keymetrics.io/docs/usage/startup/
-- Nginx: https://nginx.org/en/docs/
-- Certbot: https://certbot.eff.org/
-- Prisma: https://www.prisma.io/docs/
-
----
-
-**End of deployment guide.**
-
-Follow the sections in order. Optional sections should only be executed when the project actually requires those services. If a checkpoint fails, stop and resolve it before proceeding.
+After recovery, test a fresh deploy login and sudo. Do not recreate the deploy user. Resolve the cause before reapplying SSH changes.
+
+</details>
+
+| Symptom | First check | Next action |
+|---|---|---|
+| SSH timeout | Provider console, `sudo ufw status`, cloud firewall | Confirm current admin IP and port. Use SSH recovery if necessary. |
+| Key denied | `ssh -v -i ~/.ssh/vps_prod deploy@VPS_IPV4` locally | Check deploy ownership and modes 700 for .ssh and 600 for authorized_keys. |
+| Clone fails | Step 05's ls-remote | Confirm repository spelling, key and branch. Never disable host verification. |
+| npm missing | `source ~/.bashrc`, then `nvm use default` | Sign in as deploy. Check the pinned runtime. |
+| Build killed | `free -h`, `df -h`, `sudo journalctl -k -g 'Out of memory'` | Increase capacity or build on a compatible CI runner. |
+| MongoDB fails | `sudo journalctl -u mongod -n 60 --no-pager` | Inspect YAML, CPU support, keyfile permissions and disk. |
+| Prisma authentication or transaction error | Verify URI database, authSource, encoding and rs0 primary | For Atlas check approved egress IP and SRV DNS. Regenerate client after schema changes. |
+| PM2 restarts | `pm2 logs my-api --lines 80 --nostream` | Verify script path, environment, port and database. Stop a crash loop with `pm2 stop my-api` before repair. |
+| 502 | `curl -i http://127.0.0.1:5000/HEALTH_ROUTE` | Fix the API first. Then inspect `sudo tail -50 /var/log/nginx/error.log` and proxy_pass. |
+| 404 or wrong site | Compare direct, Host-header and public checks | Verify route prefix, hostname, DNS and enabled site. |
+| Certificate fails | Step 13's DNS and remote HTTP checks | Inspect AAAA, CAA, port 80 and /var/log/letsencrypt/letsencrypt.log before retrying. |
+| Empty after reboot | `sudo journalctl -u pm2-deploy -b --no-pager` | Verify saved process list and Node path. Regenerate startup after runtime upgrades. |
+
+**Routine operations** — Set external HTTPS and certificate alerts. Monitor memory, disk, restart counts, error rates, backup age and queue failures. Review `systemctl list-timers apt-daily-upgrade.timer` and `sudo unattended-upgrade --dry-run --debug`. Plan OS reboots, Node security updates and database upgrades separately. Test restore and rollback after significant changes.
+
+**Security boundary** — This straightforward setup runs trusted application code under a sudo-capable deploy login. For stronger isolation separate the runtime account from deployment credentials, restrict access to backups and use a secrets manager. A single VPS remains a single point of failure.
+
+## 21 · Official references
+
+- [Ubuntu OpenSSH](https://documentation.ubuntu.com/server/how-to/security/openssh-server/) · [Ubuntu firewall](https://documentation.ubuntu.com/server/how-to/security/firewalls/) · [GitHub deploy keys](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/managing-deploy-keys)
+- [Node release support](https://nodejs.org/en/about/previous-releases) · [NVM](https://github.com/nvm-sh/nvm) · [PM2 startup](https://pm2.keymetrics.io/docs/usage/startup/) · [Express proxy settings](https://expressjs.com/en/guide/behind-proxies.html)
+- [MongoDB 8 on Ubuntu](https://www.mongodb.com/docs/v8.0/tutorial/install-mongodb-on-ubuntu/) · [Replica set authentication](https://www.mongodb.com/docs/v8.0/tutorial/deploy-replica-set-with-keyfile-access-control/) · [Prisma MongoDB](https://www.prisma.io/docs/orm/overview/databases/mongodb)
+- [mongodump](https://www.mongodb.com/docs/database-tools/mongodump/) · [mongorestore](https://www.mongodb.com/docs/database-tools/mongorestore/) · [BullMQ production](https://docs.bullmq.io/guide/going-to-production)
+- [Nginx WebSockets](https://nginx.org/en/docs/http/websocket.html) · [Certbot](https://certbot.eff.org/) · [Next.js self-hosting](https://nextjs.org/docs/app/guides/self-hosting)
