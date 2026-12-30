@@ -1,195 +1,29 @@
-# 🚀 Complete VPS Deployment Guide Using Termius
+# Deploy a full-stack project from Termius
 
-Ubuntu Server | Node.js | Express.js | Prisma | Self-Hosted MongoDB | Replica Set | Next.js | PM2 | Nginx | HTTPS
+**First VPS** — Complete Part 1, set up [backups](#backups), then install the [project command](#install) once.
 
----
+**Another project** — Go straight to [Part 3](#deploy).
 
-# Table of Contents
+**Already live** — Use [updates and recovery](#operate).
 
-| Task | Section |
+The command for each new project is `vps-project`. It asks for the project name, two hostnames and a reviewed GitHub revision. Supply the full project or the backend first. It asks for a second repository only when the first one contains just the backend. No layout selection, port selection, second clone of the same repo or manual PM2 and Nginx setup.
+
+| One repository | Two repositories |
 |---|---|
-| Setup a fresh VPS | Part 1 |
-| Install self-hosted MongoDB | Step 15A |
-| Configure MongoDB replica set | Step 15D |
-| Create MongoDB administrator | Step 15E |
-| Deploy backend | Part 2 |
-| Create project database | Step 21A |
-| Deploy frontend | Part 3 |
-| Update backend after GitHub push | Part 4 |
-| Update frontend after GitHub push | Part 5 |
-| Update dependencies and environment variables | Part 6 |
-| Troubleshooting and recovery | Part 7 |
-| Configure automatic database backups | Part 8 |
-| Move an existing database | Part 9 |
+| `~/projects/shop/.git/` | `~/projects/shop/backend/.git/` |
+| `~/projects/shop/package.json` | `~/projects/shop/frontend/.git/` |
+| `~/projects/shop/backend/` | `~/projects/shop/backend/` |
+| `~/projects/shop/frontend/` | `~/projects/shop/frontend/` |
 
----
+Here `~` means `/home/deploy`. Each project gets two PM2 processes, two hostnames, one certificate and its own database and database user on the shared MongoDB replica set `rs0`. Only MongoDB runs in Docker. Do not also start the repository's Docker Compose stack.
 
-# Before Starting
+## Before you connect
 
-You need:
-
-- Ubuntu Server 24.04 or 26.04 LTS
-- An x86-64 VPS supporting AVX
-- Root access to your VPS
-- Termius installed
-- GitHub repositories
-- Domain name
-- A password manager
-
-This guide assumes:
-
-- Bash
-- Node.js 22
-- npm
-- MongoDB Community Edition 8.0
-- Docker Engine 28 or newer with standard rootful Docker
-- Prisma 6 with MongoDB
-- Express.js backend
-- Standard Next.js frontend
-- Separate backend and frontend repositories
-- Each repository contains package.json and package-lock.json at its root
-- Backend supports npm run build and npm start
-- Backend loads environment variables from .env
-- Backend listens on 127.0.0.1 using PORT
-- Frontend supports npm run build
-- Your default GitHub branch contains production code
-
-Only MongoDB runs inside Docker.
-
-Node.js, PM2, Nginx, the backend and the frontend run directly on Ubuntu.
-
-You do not need a MongoDB Atlas account for a new deployment.
-
----
-
-# What This Guide Creates
-
-```text
-Ubuntu VPS
-│
-├── Nginx
-├── Node.js
-├── PM2
-├── Certbot
-├── Docker
-│   └── MongoDB Community Edition
-│       ├── Replica Set: rs0
-│       ├── app_shop
-│       ├── app_food
-│       └── app_travel
-│
-└── Projects
-    ├── shop/
-    │   ├── backend/
-    │   └── frontend/
-    ├── food/
-    │   ├── backend/
-    │   └── frontend/
-    └── travel/
-        ├── backend/
-        └── frontend/
-```
-
----
-
-# Multiple Project Planning
-
-| Project | Frontend | Backend | Frontend Port | Backend Port | Database |
-|---|---|---|---|---|---|
-| shop | shop.com | api.shop.com | 3000 | 5000 | app_shop |
-| food | food.com | api.food.com | 3001 | 5001 | app_food |
-| travel | travel.com | api.travel.com | 3002 | 5002 | app_travel |
-| school | school.com | api.school.com | 3003 | 5003 | app_school |
-
-These are examples. Enter your actual project information when prompted.
-
-All projects share:
-
-- One VPS
-- One deploy user
-- One GitHub SSH key
-- One Node.js installation
-- One PM2 installation
-- One Nginx installation
-- One MongoDB installation
-- One MongoDB replica set
-
-Each project has its own:
-
-- Project directory
-- Backend directory
-- Frontend directory
-- Database
-- Database username
-- Database password
-- Environment variables
-- PM2 processes
-- Application ports
-- Domain configurations
-- SSL certificates
-
-Only host trusted applications together.
-
-Applications running under the same deploy user can access each other's files, including environment files.
-
----
-
-# Important Database Information
-
-MongoDB Community Edition is free to self-host for this application setup.
-
-The replica set is configured as:
-
-```text
-Replica set name: rs0
-MongoDB port: 27017
-MongoDB version: 8.0
-MongoDB container: mongo-rs
-MongoDB members: 1
-```
-
-A single-node replica set supports MongoDB transactions required by Prisma.
-
-It does not provide redundancy or automatic failover.
-
-If your VPS fails, your applications and database can become unavailable together.
-
-Configure database backups before accepting production data.
-
-Keep encrypted backup copies outside the VPS.
-
----
-
-# How to Follow This Guide
-
-1. Open Termius.
-2. Connect to your VPS as root.
-3. Copy one command box.
-4. Paste it into Termius.
-5. Press Enter.
-6. Wait for the command to finish.
-7. Continue to the next command.
-
-Whenever a command asks for information, type your own answer and press Enter.
-
-Some password prompts will hide your typing. This is normal.
-
-**If a command fails, stop and fix the error before continuing.**
-
-If malicious code previously ran on your VPS, rebuild it from a trusted operating system image and rotate exposed credentials before storing production data.
-
----
-
-# How to Save Files in Nano
-
-Whenever a file opens in your terminal:
-
-1. Paste or edit your content.
-2. Press Ctrl + O.
-3. Press Enter.
-4. Press Ctrl + X.
-
----
+- Use an Ubuntu 24.04 or 26.04 LTS x86-64 VPS with AVX, root SSH access, Bash, a password manager and a DNS provider. Keep a second SSH session open during firewall setup. Run each code box separately. Stop at the first unexpected error.
+- Use this for **new, empty project databases**. Existing services, live data and migrations have a [separate checklist](#migration). A single-node replica set provides no failover.
+- Both layouts need the same app contract. Each app has its own npm lockfile and build script. The backend uses Express, Prisma 6 with MongoDB, `npm start`, environment-first dotenv loading, a public HTTP 200 response on `/` and a loopback listener. The frontend uses Next.js server output or standalone output. Use the same env names and API paths as this starter. Root workspaces, nested apps, static exports and different frameworks need adaptations.
+- Use the reviewed version of this starter that includes `VPS_MODE` in `backend/src/config/index.ts`, `src/server.ts` and `src/shared/prisma.ts` under the backend. **Publish the reviewed backend changes before deploying.** The switch binds Express to 127.0.0.1 and skips the fixed development admin seed. It creates no production administrator. Provision an owner through your approved account process. Check separate backends for equivalent behavior and remove default credentials before deployment.
+- This guide has local fixture tests. Run it first with staging domains and a disposable database. A successful HTTP response alone cannot verify login, email, WebSockets or third-party credentials.
 
 # PART 1 — INITIAL VPS SETUP
 
@@ -197,7 +31,7 @@ Complete this part only once on a fresh VPS.
 
 If your VPS already has Node.js, PM2, Nginx and the deploy user configured, you can start from Step 15A.
 
-If MongoDB is also already configured using this guide, start from Part 2.
+If MongoDB is already configured, verify [backups](#backups) and go to Part 2.
 
 ---
 
@@ -222,7 +56,7 @@ If a reboot is required, reboot and reconnect as root before continuing.
 ## STEP 2 — Install Required Software
 
 ```bash
-apt install -y ca-certificates git openssh-client curl nano sudo build-essential iproute2 nginx cron certbot python3-certbot-nginx ufw
+apt install -y python3 ca-certificates git openssh-client curl nano sudo build-essential iproute2 nginx cron certbot python3-certbot-nginx ufw
 ```
 
 Enable required services.
@@ -515,7 +349,7 @@ systemctl enable --now docker cron
 docker version
 ```
 
-Confirm Docker Server is running and its version is 28 or newer.
+Confirm the Docker Server version is 28 or newer before proceeding. For older versions, use the [Docker Ubuntu installer](https://docs.docker.com/engine/install/ubuntu/) and verify again. See [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/) for the localhost caveat on older releases.
 
 Do not add the deploy user to the Docker group.
 
@@ -720,7 +554,7 @@ rs0 true
 - Never use this administrator account inside application .env files.
 - Never share this password with another project.
 - Never commit this password to GitHub.
-- Configure Part 8 backups before accepting production data.
+- Configure the backup section backups before accepting production data.
 
 ---
 
@@ -741,1863 +575,550 @@ Your VPS now has:
 - Persistent database storage
 - Automatic MongoDB restart
 
-You do not need to repeat Part 1 for another project.
+Next complete [backups](#backups), then return to Part 2. You do not need to repeat Part 1 for another project.
 
-If you are moving an existing production database, read Part 9 before continuing.
+<a id="install"></a>
+# Part 2 — Install the project command once
 
----
-
-# PART 2 — COMPLETE BACKEND DEPLOYMENT
-
-Complete the entire backend deployment before starting the frontend.
-
-You must be connected as root.
-
----
-
-## STEP 16 — Configure Backend DNS
-
-Open your domain DNS management panel.
-
-Add the following record.
-
-| Type | Name | Value |
-|---|---|---|
-| A | api | YOUR_VPS_IPV4 |
-
-Example:
-
-```text
-api.example.com
-```
-
-You can use another subdomain if required.
-
-If using Cloudflare, select DNS Only during deployment.
-
-Remove incorrect AAAA records if your VPS does not have working IPv6.
-
----
-
-## STEP 17 — Prepare Your Project Database
-
-Open a fresh Termius connection as root.
-
-Keep this tab open until backend deployment is complete.
-
-Every project will receive its own database and database credentials.
-
-The names are generated automatically from your project name.
-
-Example:
-
-| Project | Database | Database User |
-|---|---|---|
-| shop | app_shop | user_shop |
-| food | app_food | user_food |
-| travel | app_travel | user_travel |
-
-You do not need to create another MongoDB server.
-
----
-
-## STEP 18 — Enter Backend Project Name
+Use a root Termius session. If you used an earlier version of the guide, confirm the prerequisites in Part 1, including Docker 28+, Node 22, SSH access for deploy, and the daily backup. Install Python and set up a certificate renewal hook.
 
 ```bash
-read -rp "Project name: " APP
+apt install -y python3 nano iproute2
+install -d -m 755 /var/www/html /etc/letsencrypt/renewal-hooks/deploy
+(
+  set -eC
+  hook=/etc/letsencrypt/renewal-hooks/deploy/vps-nginx
+  printf '%s\n' '#!/bin/sh' 'nginx -t && systemctl reload nginx' > "$hook"
+  chmod 755 "$hook"
+)
 ```
 
-Example answer:
-
-```text
-shop
-```
-
-Supported characters:
-
-- Lowercase English letters
-- Numbers
-- Hyphens
-- Underscores
-
-Start the project name with a letter or number.
-
-Maximum length is 32 characters.
-
-Valid examples:
-
-```text
-shop
-shop2026
-my-shop
-my_shop
-```
-
-Remember this project name. You will use the same name during frontend deployment.
-
----
-
-## STEP 19 — Enter Backend Domain
-
-```bash
-read -rp "Hostname without https:// or slash: " SITE
-```
-
-Example answer:
-
-```text
-api.example.com
-```
-
----
-
-## STEP 20 — Enter Backend Port
-
-```bash
-read -rp "Port (5000–5999): " NUM
-```
-
-Example answer:
-
-```text
-5000
-```
-
-Use 5001 for your next project, 5002 for the next one and so on.
-
----
-
-## STEP 21 — Confirm Backend Project and Port
-
-Copy the entire command box.
-
-```bash
-BASE="/home/deploy/projects/$APP"
-if [[ ! "$APP" =~ ^[a-z0-9][a-z0-9_-]{0,31}$ ]]; then
-  echo "Invalid project name."
-elif [[ ! "$SITE" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
-  echo "Enter a lowercase hostname without a protocol or path."
-elif [[ ! "$NUM" =~ ^5[0-9]{3}$ ]]; then
-  echo "Choose a port from 5000 to 5999."
-elif [[ -e "$BASE" || -L "$BASE" ]]; then
-  echo "Project already exists. Choose another name."
-elif [[ -e "/etc/nginx/conf.d/$SITE.conf" || -L "/etc/nginx/conf.d/$SITE.conf" ]]; then
-  echo "Nginx configuration already exists. See Part 7."
-elif ! LISTENERS=$(ss -Hlt "sport = :$NUM"); then
-  echo "Could not check the port."
-elif [[ -n "$LISTENERS" ]]; then
-  echo "Port $NUM is in use. Choose another port."
-else
-  echo "Ready"
-fi
-```
-
-Expected result:
-
-```text
-Ready
-```
-
-If another message appears, correct the reported issue and repeat the check.
-
----
-
-## STEP 21A — Create Project Database User
-
-You are still connected as root.
-
-### Generate Project Database Password
-
-Open your password manager and generate a new password with:
-
-- Exactly 40 characters
-- Uppercase letters
-- Lowercase letters
-- Numbers
-- No special characters
-
-This particular format allows the guide to generate your MongoDB connection string without additional URL encoding.
-
-Save the password under your project name.
-
-Use a different password for every project.
-
-### Create Database User
-
-Copy the entire command.
-
-```bash
-docker exec -it -e PROJECT="$APP" mongo-rs mongosh admin -u siteAdmin --quiet --eval 'const a=process.env.PROJECT; if(!/^[a-z0-9][a-z0-9_-]{0,31}$/.test(a)) throw Error("Invalid project"); const d=db.getSiblingDB("app_"+a); print("Enter new project password"); const p=passwordPrompt(); if(!/^[A-Za-z0-9]{40}$/.test(p)) throw Error("Use 40 letters and digits"); d.createUser({user:"user_"+a,pwd:p,roles:["readWrite"]})'
-```
-
-You will be asked for two passwords.
-
-1. Enter your MongoDB administrator password from Step 15E.
-2. Enter your new 40-character project database password.
-
-Expected result includes:
-
-```text
-ok: 1
-```
-
-This creates a database account with read/write access to its own project database.
-
-MongoDB creates the application collections when Prisma initializes the database or the application first writes data.
-
-### Verify Project Database Login
-
-```bash
-docker exec -it mongo-rs mongosh "app_$APP" -u "user_$APP" --authenticationDatabase "app_$APP" --quiet --eval 'db.runCommand({connectionStatus:1}).authInfo.authenticatedUsers'
-```
-
-Enter your project database password.
-
-Example result:
-
-```text
-[ { user: 'user_shop', db: 'app_shop' } ]
-```
-
-Your project database credentials are ready.
-
----
-
-## STEP 22 — Switch to Deploy User
-
-```bash
-cd /home/deploy && sudo -Hu deploy env APP="$APP" NUM="$NUM" bash -i
-```
-
----
-
-## STEP 23 — Create Project Directory
-
-```bash
-mkdir "$HOME/projects/$APP"
-```
-
-```bash
-cd "$HOME/projects/$APP"
-```
-
----
-
-## STEP 24 — Clone Backend Repository
-
-Open your backend GitHub repository.
-
-1. Click Code.
-2. Select SSH.
-3. Copy the SSH link.
-
-Example:
-
-```text
-git@github.com:username/backend.git
-```
-
-Run:
-
-```bash
-read -rp "Paste only the SSH link: " REPO && git clone -- "$REPO" backend
-```
-
-Paste only your backend SSH link when prompted.
-
-Do not include `git clone` in your answer.
-
-The repository will download automatically.
-
-Enter your SSH key passphrase if requested.
-
-Your folder structure will now be:
-
-```text
-projects/
-└── shop/
-    └── backend/
-```
-
----
-
-## STEP 25 — Enter Backend Folder
-
-```bash
-cd backend
-```
-
-Confirm the required package files exist and protect your environment file from Git.
-
-```bash
-test -f package.json && test -f package-lock.json && echo '.env' >> .git/info/exclude && git check-ignore -q .env && echo Ready
-```
-
-Expected result:
-
-```text
-Ready
-```
-
-If Ready does not appear, stop and check whether package.json and package-lock.json exist and whether Git tracks .env.
-
----
-
-## STEP 26 — Create Backend Environment File
-
-```bash
-umask 077 && touch .env && chmod 600 .env && nano .env
-```
-
-Paste your production environment variables.
-
-Example only:
-
-```env
-NODE_ENV=production
-PORT=5000
-
-FRONTEND_BASE_URL=https://example.com
-
-JWT_SECRET="YOUR_SECURE_SECRET"
-```
-
-Important:
-
-- Use your actual environment variable names.
-- Use the backend port entered in Step 20.
-- Include every secret required by your application.
-- Configure CORS to allow your frontend domain.
-- Use production URLs.
-- Do not copy example credentials literally.
-- Leave DATABASE_URL out for now.
-
-The next step automatically adds DATABASE_URL.
-
-Save the file.
-
-1. Ctrl + O
-2. Enter
-3. Ctrl + X
-
----
-
-## STEP 27 — Automatically Generate MongoDB Connection String
-
-Copy the entire command box.
+Paste the following **single box once**. It installs a root-owned command. Application code, SSH, npm, Prisma and PM2 run as deploy. Root handles only system tasks. If the destination already exists, inspect it before replacing anything.
 
 ```bash
 (
-set -e
-read -rsp "Project database password: " PASS
-echo
-[[ "$PASS" =~ ^[a-zA-Z0-9]{40}$ ]] || { echo "Invalid password format"; exit 1; }
-if grep -q DATABASE_URL .env; then echo "Already present. Check .env"; exit 1; fi
-printf '\nDATABASE_URL="mongodb://user_%s:%s@127.0.0.1:27017/app_%s?authSource=app_%s&replicaSet=rs0&directConnection=true"\n' "$APP" "$PASS" "$APP" "$APP" >> .env
-)
-```
-
-Enter your 40-character project database password from Step 21A.
-
-Your DATABASE_URL will automatically be added to your backend .env file.
-
-Example of the generated format:
-
-```env
-DATABASE_URL="mongodb://user_shop:PASSWORD@127.0.0.1:27017/app_shop?authSource=app_shop&replicaSet=rs0&directConnection=true"
-```
-
-You do not need to manually edit this connection string.
-
-The password remains hidden while typing.
-
----
-
-## STEP 28 — Install Backend Dependencies
-
-```bash
-npm ci --include=dev
-```
-
-Wait for installation to finish.
-
----
-
-## STEP 29 — Generate Prisma Client
-
-```bash
-./node_modules/.bin/prisma generate
-```
-
----
-
-## STEP 30 — Initialize MongoDB Database
-
-For a new, empty project database, run:
-
-```bash
-./node_modules/.bin/prisma db push
-```
-
-Expected result:
-
-```text
-Your database indexes are now in sync with your Prisma schema.
-```
-
-Decline any database reset or data-loss prompt.
-
-**Skip this step for an existing production database unless you have reviewed and approved the database changes.**
-
----
-
-## STEP 31 — Build Backend
-
-```bash
-npm run build
-```
-
-Wait until the build finishes successfully.
-
----
-
-## STEP 32 — Start Backend Using PM2
-
-```bash
-PORT="$NUM" NODE_ENV=production pm2 start npm --name "$APP-backend" -- start
-```
-
-Wait approximately 10 seconds.
-
----
-
-## STEP 33 — Confirm Backend Is Running
-
-```bash
-ss -Hltpn "sport = :$NUM"
-```
-
-Expected example:
-
-```text
-127.0.0.1:5000
-```
-
-If nothing appears, stop and check your backend logs.
-
-If the backend listens on all interfaces, configure it to bind to 127.0.0.1 before continuing.
-
----
-
-## STEP 34 — Test Backend
-
-Enter an existing public GET endpoint that normally returns HTTP 200.
-
-```bash
-read -rp "Path starting with /: " ROUTE
-```
-
-Example answer:
-
-```text
-/health
-```
-
-If your backend responds successfully on its homepage, enter:
-
-```text
-/
-```
-
-Run:
-
-```bash
-curl -fsS --max-time 15 -o /dev/null -w 'HTTP %{http_code}\n' "http://127.0.0.1:$NUM$ROUTE"
-```
-
-Expected result:
-
-```text
-HTTP 200
-```
-
-A 404 may mean the endpoint is incorrect.
-
-If the backend fails, view your logs.
-
-```bash
-pm2 logs "$APP-backend" --lines 30 --nostream
-```
-
-Only continue when your backend works.
-
----
-
-## STEP 35 — Save Backend to PM2
-
-```bash
-pm2 save
-```
-
----
-
-## STEP 36 — Return to Root
-
-```bash
-exit
-```
-
-Stay in the same Termius tab.
-
----
-
-## STEP 37 — Create Backend Nginx Configuration
-
-Copy the entire following command box, including the final parenthesis.
-
-You do not need to replace anything.
-
-```bash
-( set -Cu
-cat > "/etc/nginx/conf.d/${SITE:?}.conf" <<EOF
-server {
-    listen 80;
-    server_name $SITE;
-
-    client_max_body_size 20m;
-
-    location / {
-        proxy_pass http://127.0.0.1:${NUM:?};
-        proxy_http_version 1.1;
-
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$remote_addr;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-
-        proxy_read_timeout 90s;
-    }
+set -euC
+temp=$(mktemp -d)
+trap 'rm -f "$temp/project"; rmdir "$temp"' EXIT
+cat > "$temp/project" <<'VPS_PY'
+#!/usr/bin/python3 -I
+import fcntl, getpass, json, os, re, shutil, socket, subprocess as sp, sys, tempfile, time
+from pathlib import Path
+
+HOME = Path('/home/deploy')
+PROJECTS = HOME / 'projects'
+STATE = Path('/var/lib/vps-project')
+KEYS = {'backend': ['DATABASE_URL', 'NODE_ENV', 'PORT', 'BCRYPT_SALT_ROUNDS', 'JWT_SECRET', 'EXPIRES_IN', 'REFRESH_TOKEN_SECRET', 'REFRESH_TOKEN_EXPIRES_IN', 'RESET_PASS_TOKEN', 'RESET_PASS_TOKEN_EXPIRES_IN', 'RESET_PASS_LINK', 'EMAIL', 'APP_PASS', 'BREVO_SMTP_USER', 'BREVO_SMTP_PASS', 'DO_SPACE_ENDPOINT', 'DO_SPACE_ORIGIN_ENDPOINT', 'DO_SPACE_ACCESS_KEY', 'DO_SPACE_SECRET_KEY', 'DO_SPACE_BUCKET', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'ENVIRONMENT_VARIABLE', 'FRONTEND_BASE_URL', 'STRIPE_PUBLISHABLE_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_MODE', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CALLBACK_URL', 'FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET', 'FACEBOOK_CALLBACK_URL', 'GOOGLE_MAPS_API_KEY', 'AI_API_KEY'], 'frontend': ['NEXT_PUBLIC_ENV', 'NEXT_PUBLIC_PORT', 'NEXT_PUBLIC_BASE_URL', 'NEXT_PUBLIC_DEV_BASE_URL', 'NEXT_PUBLIC_WS_URL']}
+
+def check(ok, message):
+    if not ok:
+        raise SystemExit('STOP — ' + message)
+
+def ask(label, pattern):
+    answer = input(label + ': ').strip()
+    check(re.fullmatch(pattern, answer), 'Invalid ' + label)
+    return answer
+
+def run(*args, **kw):
+    return sp.run(args, check=True, **kw)
+
+def output(*args, **kw):
+    return run(*args, stdout=sp.PIPE, text=True, **kw).stdout.strip()
+
+def git(path, *args):
+    return output('git', '-C', path, *args)
+
+def clone(path, label):
+    spec = ask(label + ' (owner/repo@commit)', r'[\w-]+/[A-Za-z0-9_-][A-Za-z0-9_.-]*@[0-9a-f]{40}')
+    repo, sha = spec.split('@')
+    url = 'git@github.com:' + repo + '.git'
+    run('git', 'clone', '--no-checkout', '--single-branch', '--branch', 'main', '--', url, path)
+    check(git(path, 'remote', 'get-url', 'origin') == url and
+          git(path, 'rev-parse', 'refs/remotes/origin/main') == sha and
+          git(path, 'rev-parse', 'HEAD') == sha, 'Origin or reviewed main commit differs. Review on your computer.')
+    run('git', '-C', path, 'checkout', '--detach', sha)
+
+def validate(path, role):
+    check(path.is_dir() and not path.is_symlink(), 'Missing or linked ' + role)
+    for name in ['package.json', 'package-lock.json']:
+        p = path / name
+        check(p.is_file() and not p.is_symlink(), 'Missing or linked ' + str(p))
+    pkg = json.loads((path/'package.json').read_text())
+    check(pkg.get('scripts', {}).get('build'), 'Missing build script in ' + role)
+    if role == 'backend':
+        check((path/'prisma/schema.prisma').is_file() and pkg['scripts'].get('start'),
+              'Expected a Prisma backend with npm start')
+        seed = path/'src/shared/prisma.ts'
+        if seed.exists() and 'initiateSuperAdmin(' in seed.read_text():
+            check('if (!config.vpsMode) initiateSuperAdmin();' in seed.read_text(),
+                  'Publish the reviewed VPS mode fix before deploying this starter.')
+    else:
+        check('next' in pkg.get('dependencies', {}), 'Expected Next.js frontend')
+
+def prepare(base):
+    check(not os.path.lexists(base), 'Existing directory. Use resume for an interrupted install.')
+    stage = Path(tempfile.mkdtemp(prefix='.vps-', dir=PROJECTS))
+    try:
+        first = stage/'first'
+        clone(first, 'Full project or backend')
+        if any(os.path.lexists(first/k) for k in KEYS):
+            print('One repository')
+            tree = first
+        else:
+            print('Separate repositories')
+            validate(first, 'backend')
+            tree = stage/'split'
+            tree.mkdir()
+            first.rename(tree/'backend')
+            clone(tree/'frontend', 'Frontend')
+        for role in KEYS:
+            validate(tree/role, role)
+        check(not os.path.lexists(base), 'Destination occupied')
+        tree.rename(base)
+    finally:
+        shutil.rmtree(stage)
+
+def environment(path, role):
+    env = path/'.env'
+    tracked = git(path, 'ls-files', '--', '.env') == '.env'
+    check(not env.is_symlink(), 'Linked .env')
+    if tracked:
+        check(env.is_file(), 'Tracked .env missing. Recover the reviewed file first.')
+        print(role, 'uses tracked .env')
+    elif not env.exists():
+        with env.open('x') as f:
+            for key in KEYS[role]:
+                print(key + '=', file=f)
+        print(role, 'has no tracked .env. Fill the template and save.')
+        run('nano', env)
+    else:
+        print(role, 'keeps existing untracked .env')
+    check(env.is_file(), 'Invalid .env')
+    env.chmod(0o600)
+    names = re.findall(r'^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=', env.read_text(), re.M)
+    check(set(KEYS[role]) <= set(names) and len(names) == len(set(names)),
+          role + ' .env has missing or duplicate keys. Compare with the template.')
+    if role == 'frontend':
+        for suffix in ['.local', '.production', '.production.local']:
+            check(not os.path.lexists(path/('.env'+suffix)), 'Review extra Next.js environment files first.')
+
+def configure(c, private):
+    app, web = c['app'], 'https://' + c['web']
+    db = 'app_' + app
+    password = getpass.getpass('Repeat the 40-character project database password: ')
+    check(re.fullmatch('[A-Za-z0-9]{40}', password), 'Invalid database password format')
+    url = f'mongodb://user_{app}:{password}@127.0.0.1:27017/{db}?authSource={db}&replicaSet=rs0&directConnection=true'
+    api = web + '/api/v1'
+    settings = dict(backend=dict(DATABASE_URL=url, NODE_ENV='production', VPS_MODE='true',
+        PORT=str(c['bp']), FRONTEND_BASE_URL=web, RESET_PASS_LINK=web+'/auth/reset-password',
+        GOOGLE_CALLBACK_URL=api+'/auth/google/callback', FACEBOOK_CALLBACK_URL=api+'/auth/facebook/callback'),
+        frontend=dict(NEXT_PUBLIC_ENV='production', NEXT_PUBLIC_PORT=str(c['bp']),
+        NEXT_PUBLIC_BASE_URL=api, NEXT_PUBLIC_DEV_BASE_URL=api, NEXT_PUBLIC_WS_URL='wss://'+c['web']+'/ws'))
+    with private.open('x') as f:
+        json.dump(settings, f)
+
+def probe(url):
+    for _ in range(20):
+        r = sp.run(['curl','-s','--max-time','5','-o','/dev/null','-w','%{http_code}',url],
+                   stdout=sp.PIPE, text=True)
+        if not r.returncode and r.stdout in ('200','301','302','307','308'):
+            print(url, r.stdout)
+            return
+        time.sleep(2)
+    raise SystemExit('STOP — HTTP check failed for '+url)
+
+def update(base):
+    repos = [base] if (base/'.git').is_dir() else [base/k for k in KEYS]
+    changes = []
+    for repo in repos:
+        url = git(repo,'remote','get-url','origin')
+        check(re.fullmatch(r'git@github\.com:[\w-]+/[\w.-]+\.git', url), 'Unexpected remote')
+        check(not git(repo,'status','--porcelain','--untracked-files=no'), 'Tracked edits require review')
+        old = git(repo,'rev-parse','HEAD')
+        print(repo.name, url, old)
+        spec = input('Reviewed owner/repo@commit, or Enter to keep this revision: ').strip()
+        if not spec:
+            continue
+        name, sep, sha = spec.partition('@')
+        check(url == 'git@github.com:'+name+'.git' and re.fullmatch('[0-9a-f]{40}',sha), 'Unexpected repository or commit')
+        run('git','-C',repo,'fetch','--no-tags','origin','refs/heads/main')
+        check(git(repo,'rev-parse','FETCH_HEAD') == sha, 'Remote main differs from reviewed commit')
+        run('git','-C',repo,'merge-base','--is-ancestor',old,sha)
+        paths = git(repo,'diff','--no-renames','--name-only',old,sha).splitlines()
+        check(not any(Path(p).name.startswith('.env') or p.endswith('schema.prisma') for p in paths),
+              'Environment or schema change requires manual review.')
+        check(not any(os.path.lexists(repo/p) for p in git(repo,'diff','--diff-filter=A','--no-renames','--name-only',old,sha).splitlines()),
+              'Local file in the way. Inspect before updating.')
+        changes.append((repo,sha))
+    for repo,sha in changes:
+        run('git','-C',repo,'checkout','--no-overwrite-ignore','--detach',sha)
+
+
+def worker(c, action):
+    check(getpass.getuser() == 'deploy' and os.getuid() != 0, 'Wrong application user')
+    app = c['app']
+    base = PROJECTS/app
+    private = HOME/'.config/vps-project'/(app+'.json')
+    if action == 'prepare':
+        check(not os.path.lexists(private), 'Private settings already exist')
+        run('pm2','ping')
+        names = [p['name'] for p in json.loads(output('pm2','jlist'))]
+        check(not any(app+'-'+k in names for k in KEYS), 'PM2 name already in use')
+        prepare(base)
+        return
+    if action == 'update':
+        update(base)
+    for role in KEYS:
+        validate(base/role, role)
+        environment(base/role, role)
+    if action == 'env':
+        return
+    private.parent.mkdir(parents=True, exist_ok=True)
+    if not private.exists():
+        configure(c, private)
+    settings = json.loads(private.read_text())
+    back, front = base/'backend', base/'frontend'
+    be = dict(os.environ, **settings['backend'])
+    fe = dict(os.environ, **settings['frontend'])
+    fe.update(PORT=str(c['fp']), HOSTNAME='127.0.0.1', NODE_ENV='production')
+    run('node','-e', """
+const env = require('node:util').parseEnv(require('fs').readFileSync('.env','utf8'));
+for (const key of ['JWT_SECRET','REFRESH_TOKEN_SECRET','RESET_PASS_TOKEN','BCRYPT_SALT_ROUNDS','EXPIRES_IN','REFRESH_TOKEN_EXPIRES_IN','RESET_PASS_TOKEN_EXPIRES_IN']) {
+  if (!env[key]?.trim()) { console.error('Missing ' + key); process.exitCode = 1; }
 }
-EOF
+""", cwd=back)
+    for path, env in [(back,be),(front,fe)]:
+        run('npm','ci','--include=dev',cwd=path,env=env)
+        if path == back:
+            run('./node_modules/.bin/prisma','generate',cwd=back,env=be)
+            if action == 'build':
+                run('./node_modules/.bin/prisma','db','push',cwd=back,env=be,stdin=sp.DEVNULL)
+        run('npm','run','build',cwd=path,env=env)
+    standalone = front/'.next/standalone'
+    if (standalone/'server.js').is_file():
+        for folder in ['public','.next/static']:
+            if (front/folder).is_dir():
+                shutil.copytree(front/folder, standalone/folder, dirs_exist_ok=True)
+        start = ['.next/standalone/server.js']
+    else:
+        check((front/'.next/BUILD_ID').is_file(), 'Missing Next.js server build')
+        start = ['./node_modules/next/dist/bin/next','--','start','-H','127.0.0.1','-p',str(c['fp'])]
+    for role, path, env, cmd, port in [('backend',back,be,['npm','--','start'],c['bp']),
+                                      ('frontend',front,fe,start,c['fp'])]:
+        name = app+'-'+role
+        if sp.run(['pm2','describe',name],stdout=sp.DEVNULL,stderr=sp.DEVNULL).returncode:
+            run('pm2','start','--name',name,*cmd,cwd=path,env=env)
+        else:
+            run('pm2','restart',name,'--update-env',cwd=path,env=env)
+        probe(f'http://127.0.0.1:{port}/')
+        listeners = output('ss','-Hltn',f'sport = :{port}').splitlines()
+        check(listeners and all(line.split()[3] == f'127.0.0.1:{port}' for line in listeners),
+              'Bind both apps to IPv4 loopback before publishing.')
+    run('pm2','save')
+
+def free_port(first, used):
+    for port in range(first, first+1000):
+        if port not in used and not output('ss','-Hlt',f'sport = :{port}'):
+            return port
+    raise SystemExit('No free ports')
+
+def proxy(location, port):
+    return f"""
+    location {location} {{
+        proxy_pass http://127.0.0.1:{port};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 3600s;
+    }}
+"""
+
+def nginx(c, live):
+    api, web, bp = c['api'], c['web'], c['bp']
+    cert = '/etc/letsencrypt/live/vps-'+c['app']
+    default = 'return 301 https://$host$request_uri;' if live else 'return 404;'
+    conf = f"""server {{
+    listen 80;
+    server_name {api} {web};
+    location ^~ /.well-known/acme-challenge/ {{ root /var/www/html; }}
+    location / {{ {default} }}
+}}
+"""
+    if live:
+        for site, routes in [(api,proxy('/',bp)),(web,proxy('/api/v1/',bp)+proxy('= /ws',bp)+proxy('/',c['fp']))]:
+            conf += f"""server {{
+    listen 443 ssl;
+    server_name {site};
+    ssl_certificate {cert}/fullchain.pem;
+    ssl_certificate_key {cert}/privkey.pem;
+    client_max_body_size 20m;
+    access_log off;
+    {routes}
+}}
+"""
+    return conf
+
+def publish(c):
+    file = Path('/etc/nginx/conf.d/vps-'+c['app']+'.conf')
+    pending, ready = nginx(c,False), nginx(c,True)
+    def reload():
+        run('nginx','-t')
+        run('systemctl','reload','nginx')
+    if not file.exists():
+        with file.open('x') as f:
+            f.write(pending)
+    check(file.read_text() in (pending,ready), 'Nginx file was changed. Inspect before resuming.')
+    reload()
+    run('certbot','certonly','--webroot','-w','/var/www/html','--keep-until-expiring',
+        '--cert-name','vps-'+c['app'],'-d',c['api'],'-d',c['web'])
+    if file.read_text() == pending:
+        temp = file.with_suffix('.pending')
+        temp.write_text(ready)
+        temp.replace(file)
+        try:
+            reload()
+        except sp.CalledProcessError:
+            file.write_text(pending)
+            reload()
+            raise
+    for site in [c['api'],c['web']]:
+        probe('https://'+site+'/')
+
+def as_deploy(c, action):
+    run('sudo','-Hu','deploy','bash','-c',
+        '. "$HOME/.nvm/nvm.sh" && nvm use 22 >/dev/null && exec /usr/bin/python3 -I "$@"',
+        'vps',str(Path(__file__).resolve()),'worker',json.dumps(c),action,cwd=HOME)
+
+def main():
+    os.umask(0o077)
+    if sys.argv[1:2] == ['worker']:
+        worker(json.loads(sys.argv[2]), sys.argv[3])
+        return
+    check(os.getuid()==0, 'Run as root')
+    STATE.mkdir(exist_ok=True)
+    with (STATE/'lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX|fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit('Another deployment is running. Wait for it to finish.')
+        deploy_project()
+
+def deploy_project():
+    mode = sys.argv[1:] or ['new']
+    check(mode in (['new'],['resume'],['rebuild'],['update']), 'Use new, resume, update or rebuild')
+    app = ask('Project name',r'[a-z0-9][a-z0-9_-]{0,31}')
+    file = STATE/(app+'.json')
+    def save(step):
+        c['step'] = step
+        temp = file.with_suffix('.tmp')
+        temp.write_text(json.dumps(c))
+        temp.replace(file)
+    if mode == ['new']:
+        check(not file.exists(), 'Project registered. Use resume or rebuild.')
+        host = r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}'
+        web, api = ask('Website hostname',host), ask('API hostname',host)
+        check(web!=api, 'Use distinct hostnames')
+        used = set()
+        configs = output('nginx','-T')
+        for site in (web,api):
+            socket.gethostbyname(site)
+            check(not re.search(r'(?m)^\s*server_name\s+[^;]*?(?<!\S)'+re.escape(site)+r'(?=[;\s])',configs),
+                  'Hostname already configured')
+        for old in STATE.glob('*.json'):
+            row = json.loads(old.read_text())
+            check(not {row['api'],row['web']} & {api,web}, 'Hostname reserved')
+            used.update([row['bp'],row['fp']])
+        check(not Path('/etc/nginx/conf.d/vps-'+app+'.conf').exists(), 'Nginx file exists')
+        check(not Path('/etc/letsencrypt/live/vps-'+app).exists(), 'Certificate name exists')
+        c = dict(app=app,web=web,api=api,bp=free_port(5000,used),fp=free_port(3000,used))
+        as_deploy(c,'prepare')
+        save('env')
+    else:
+        check(file.exists(), 'Unknown project')
+        c = json.loads(file.read_text())
+    print('Backend port',c['bp'],'Frontend port',c['fp'])
+    if mode in (['rebuild'],['update']):
+        check(c['step']=='done', 'Use resume first')
+        run('/etc/cron.daily/mongo-backup')
+        as_deploy(c,mode[0])
+        for site in (c['web'],c['api']):
+            probe('https://'+site+'/')
+        return
+    if c['step']=='env':
+        as_deploy(c,'env')
+        save('database')
+    if c['step']=='database':
+        print('Enter siteAdmin password first, then your new 40-character project password.')
+        run('docker','exec','-it','-e','PROJECT='+app,'mongo-rs','mongosh','admin','-u','siteAdmin','--quiet','--eval',"""
+const a=process.env.PROJECT, d=db.getSiblingDB('app_'+a);
+if (!db.hello().isWritablePrimary || db.hello().setName!=='rs0') throw Error('Check rs0');
+if (d.getUser('user_'+a) || d.getCollectionNames().length) throw Error('Database or user exists');
+print('New project password');
+const p=passwordPrompt();
+if(!/^[A-Za-z0-9]{40}$/.test(p)) throw Error('Use 40 letters and digits');
+d.createUser({user:'user_'+a,pwd:p,roles:['readWrite']});
+""")
+        save('build')
+    if c['step']=='build':
+        as_deploy(c,'build')
+        save('publish')
+    if c['step']=='publish':
+        publish(c)
+        save('done')
+    print('Installation complete. Visit https://'+c['web'])
+
+if __name__=='__main__':
+    try:
+        main()
+    except sp.CalledProcessError as e:
+        sys.exit('STOP — '+str(e.cmd[0])+' failed. Check the preceding output before retrying.')
+VPS_PY
+python3 -I -c 'import sys; compile(open(sys.argv[1]).read(),sys.argv[1],"exec")' "$temp/project"
+test ! -e /usr/local/bin/vps-project
+install -o root -g root -m 755 "$temp/project" /usr/local/bin/vps-project
+echo "Installed vps-project"
 )
 ```
 
-If the file already exists, stop.
+<a id="deploy"></a>
+# Part 3 — Deploy a new project
 
----
+### 1. Point DNS to the VPS
 
-## STEP 38 — Test Nginx
+Set two DNS-only A records, for example `shop.example.com` and `api.shop.example.com`, to the VPS IPv4 address. This configuration listens on IPv4. Remove stale AAAA records for those names. Confirm both resolve to the correct server and ports 80 and 443 are reachable. Choose fresh hostnames without existing Nginx routes, wildcard conflicts or certificates.
 
-```bash
-nginx -t
-```
+### 2. Get the reviewed revision on your computer
 
-Expected result:
+Run this in the **local, trusted project folder** after review and publication. For split projects run it once per repo. The output looks like `owner/shop@<40 hex digits>`. Keep the entire line. Never copy an unreviewed hash from the live branch. The installer checks GitHub main against this value before checking out files.
 
-```text
-syntax is ok
-test is successful
-```
-
-Do not continue if there are errors or conflicting server name warnings.
-
----
-
-## STEP 39 — Reload Nginx
+For this starter follow [Git security](../RULEBOOK.md#git-security-mandatory-always-apply) and the [command checklist](../GUIDELINE.md#git-security-how-to) on the trusted workstation first. Verify the intended owner, main branch, changes and GitHub checks, including both sides and incoming history for updates. This helper also checks the local guard against its workflow pin. On independent repos without the starter guard, complete your own code and dependency review before using the helper. A matching hash identifies the reviewed code. It cannot determine whether the code is safe.
 
 ```bash
-systemctl reload nginx
-```
-
----
-
-## STEP 40 — Install Backend SSL Certificate
-
-Make sure your backend domain points to your VPS.
-
-```bash
-certbot --nginx --redirect -d "$SITE"
-```
-
-If prompted:
-
-1. Enter your email address.
-2. Accept the terms if you agree.
-3. Choose whether to receive optional emails.
-4. Wait for successful installation.
-
----
-
-## STEP 41 — Test Live Backend
-
-```bash
-echo "https://$SITE"
-```
-
-Example:
-
-```text
-https://api.example.com
-```
-
-Open your browser and visit your working API endpoint.
-
-Example:
-
-```text
-https://api.example.com/health
-```
-
-Also test an endpoint that accesses your MongoDB database.
-
----
-
-# ✅ BACKEND DEPLOYMENT COMPLETE
-
-Your backend should now be:
-
-- Running through PM2
-- Connected to self-hosted MongoDB
-- Using an authenticated database connection
-- Using replica set rs0
-- Accessible through your API domain
-- Protected by HTTPS
-- Saved for automatic restart
-
-Do not begin frontend deployment until your backend works through HTTPS.
-
----
-
-# PART 3 — COMPLETE FRONTEND DEPLOYMENT
-
-Your backend must already be working.
-
-Open a fresh Termius connection as root.
-
-The frontend will be installed inside the same project folder as your backend.
-
----
-
-## STEP 42 — Configure Frontend DNS and Find Existing Project
-
-Open your domain DNS management panel.
-
-For a main domain, add:
-
-| Type | Name | Value |
-|---|---|---|
-| A | @ | YOUR_VPS_IPV4 |
-
-For a subdomain, use the appropriate subdomain name instead.
-
-Example:
-
-| Type | Name | Value |
-|---|---|---|
-| A | admin | YOUR_VPS_IPV4 |
-
-Keep your existing API record.
-
-This guide configures one frontend hostname.
-
-If using Cloudflare, select DNS Only during deployment.
-
-### Find Your Existing Project Name
-
-```bash
-ls -1 /home/deploy/projects/
-```
-
-Example output:
-
-```text
-shop
-food
-travel
-```
-
-Use the exact existing project name in the next step.
-
----
-
-## STEP 43 — Enter Existing Project Name
-
-Use the same project name you entered during backend deployment.
-
-```bash
-read -rp "Project name: " APP
-```
-
-Example answer:
-
-```text
-shop
-```
-
-Do not create a new project name for the frontend.
-
----
-
-## STEP 44 — Enter Frontend Domain
-
-```bash
-read -rp "Hostname without https:// or slash: " SITE
-```
-
-Example answer:
-
-```text
-example.com
-```
-
-Or for a subdomain:
-
-```text
-admin.example.com
-```
-
----
-
-## STEP 45 — Enter Frontend Port
-
-```bash
-read -rp "Port (3000–3999): " NUM
-```
-
-Example answer:
-
-```text
-3000
-```
-
-Use 3001 for your next project, 3002 for the next one and so on.
-
-Keep this Termius tab open until frontend deployment is complete.
-
----
-
-## STEP 46 — Confirm Frontend Project and Port
-
-This command checks:
-
-- Valid project name
-- Valid frontend hostname
-- Valid frontend port
-- Existing backend directory
-- Existing frontend directory
-- Existing Nginx configuration
-- Port availability
-
-It does not require api-path or web-path files.
-
-Copy the entire command box.
-
-```bash
-BASE="/home/deploy/projects/$APP"
-if [[ ! "$APP" =~ ^[a-z0-9][a-z0-9_-]{0,31}$ ]]; then
-  echo "Invalid project name."
-elif [[ ! "$SITE" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]]; then
-  echo "Enter a lowercase hostname without a protocol or path."
-elif [[ ! "$NUM" =~ ^3[0-9]{3}$ ]]; then
-  echo "Choose a port from 3000 to 3999."
-elif [[ ! -d "$BASE/backend" ]]; then
-  echo "Backend folder missing. Check the project name in Step 43."
-elif [[ -e "$BASE/frontend" || -L "$BASE/frontend" ]]; then
-  echo "Frontend folder already exists. See Part 7."
-elif [[ -e "/etc/nginx/conf.d/$SITE.conf" || -L "/etc/nginx/conf.d/$SITE.conf" ]]; then
-  echo "Nginx configuration already exists. See Part 7."
-elif ! LISTENERS=$(ss -Hlt "sport = :$NUM"); then
-  echo "Could not check the port."
-elif [[ -n "$LISTENERS" ]]; then
-  echo "Port $NUM is in use. Choose another port."
-else
-  echo "Ready"
+(
+set -eu
+test "$(git branch --show-current)" = main
+test -z "$(git status --porcelain)"
+url=$(git remote get-url origin)
+case "$url" in
+  git@github.com:*) slug=${url#git@github.com:} ;;
+  https://github.com/*) slug=${url#https://github.com/} ;;
+  *) echo 'Unexpected GitHub URL'; exit 1 ;;
+esac
+slug=${slug%.git}
+printf '%s\n' "$slug" | grep -Eq '^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$'
+guard=.github/scripts/github-malware-guard.mjs
+if test -f "$guard" || test -f backend/src/shared/prisma.ts || test -f .github/workflows/repository-malware-scan.yml; then
+  tmp=$(mktemp -d)
+  trap 'rm -f "$tmp/guard.mjs"; rmdir "$tmp"' EXIT
+  git show "HEAD:$guard" > "$tmp/guard.mjs"
+  pin=$(shasum -a 256 "$tmp/guard.mjs" | cut -d' ' -f1)
+  git show HEAD:.github/workflows/repository-malware-scan.yml | grep -F "$pin " | grep -Fq '"$scanner"'
+  node "$tmp/guard.mjs" scan HEAD
+  node "$tmp/guard.mjs" worktree
 fi
-```
-
-Expected result:
-
-```text
-Ready
-```
-
-If another message appears, follow the relevant instructions.
-
-| Message | Solution |
-|---|---|
-| Invalid project name | Repeat Step 43 |
-| Enter a lowercase hostname | Repeat Step 44 |
-| Choose a port | Repeat Step 45 |
-| Backend folder missing | Check Step 42 |
-| Frontend folder already exists | Follow Part 7 |
-| Nginx configuration already exists | Follow Part 7 |
-| Port already in use | Choose another port |
-| Could not check the port | Check iproute2 installation |
-
-After correcting the problem, repeat Step 46.
-
----
-
-## STEP 47 — Switch to Deploy User
-
-```bash
-cd /home/deploy && sudo -Hu deploy env APP="$APP" NUM="$NUM" bash -i
-```
-
----
-
-## STEP 48 — Enter Existing Project Folder
-
-```bash
-cd "$HOME/projects/$APP"
-```
-
----
-
-## STEP 49 — Clone Frontend Repository
-
-Open your frontend GitHub repository.
-
-1. Click Code.
-2. Select SSH.
-3. Copy the SSH link.
-
-Example:
-
-```text
-git@github.com:username/frontend.git
-```
-
-Run:
-
-```bash
-read -rp "Paste only the SSH link: " REPO && git clone -- "$REPO" frontend
-```
-
-Paste only your frontend SSH link when asked.
-
-Do not include `git clone` in your answer.
-
-The repository will download automatically.
-
-Your project structure will now be:
-
-```text
-projects/
-└── shop/
-    ├── backend/
-    └── frontend/
-```
-
----
-
-## STEP 50 — Enter Frontend Folder
-
-```bash
-cd frontend
-```
-
-Confirm the required package files exist.
-
-```bash
-test -f package.json && test -f package-lock.json && echo '.env.production' >> .git/info/exclude && git check-ignore -q .env.production && echo Ready
-```
-
-Expected result:
-
-```text
-Ready
-```
-
-If Ready does not appear, stop and check whether package.json and package-lock.json exist and whether Git tracks .env.production.
-
----
-
-## STEP 51 — Create Frontend Environment File
-
-```bash
-umask 077 && touch .env.production && chmod 600 .env.production && nano .env.production
-```
-
-Paste your frontend production environment variables.
-
-Example:
-
-```env
-NEXT_PUBLIC_API_URL=https://api.example.com
-```
-
-If your API requires an /api prefix:
-
-```env
-NEXT_PUBLIC_API_URL=https://api.example.com/api
-```
-
-Use the actual environment variable names your frontend code reads.
-
-Include all other required frontend variables.
-
-Never put MongoDB credentials, JWT secrets or private API keys inside NEXT_PUBLIC_ variables.
-
-The frontend should communicate with the backend API.
-
-It should never connect directly to MongoDB from the browser.
-
-Save the file.
-
-1. Ctrl + O
-2. Enter
-3. Ctrl + X
-
----
-
-## STEP 52 — Install Frontend Dependencies
-
-```bash
-npm ci --include=dev
-```
-
----
-
-## STEP 53 — Build Frontend
-
-```bash
-npm run build
-```
-
-Wait until the build finishes successfully.
-
----
-
-## STEP 54 — Start Frontend Using PM2
-
-```bash
-pm2 start ./node_modules/next/dist/bin/next --name "$APP-frontend" -- start -H 127.0.0.1 -p "$NUM"
-```
-
-Wait approximately 10 seconds.
-
----
-
-## STEP 55 — Test Frontend
-
-```bash
-curl -fsS --max-time 15 -o /dev/null -w 'HTTP %{http_code}\n' "http://127.0.0.1:$NUM/"
-```
-
-Expected result:
-
-```text
-HTTP 200
-```
-
-An intentional HTTP 307 or HTTP 308 redirect is also acceptable if your application normally redirects visitors.
-
-Only continue when the frontend works.
-
----
-
-## STEP 56 — Save Frontend to PM2
-
-```bash
-pm2 save
-```
-
----
-
-## STEP 57 — Return to Root
-
-```bash
-exit
-```
-
-Stay in the same Termius tab.
-
----
-
-## STEP 58 — Create Frontend Nginx Configuration
-
-Copy the entire command box, including the final parenthesis.
-
-You do not need to replace anything.
-
-```bash
-( set -Cu
-cat > "/etc/nginx/conf.d/${SITE:?}.conf" <<EOF
-server {
-    listen 80;
-    server_name $SITE;
-
-    client_max_body_size 20m;
-
-    location / {
-        proxy_pass http://127.0.0.1:${NUM:?};
-        proxy_http_version 1.1;
-
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$remote_addr;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-
-        proxy_set_header Upgrade \$http_upgrade;
-        proxy_set_header Connection "upgrade";
-
-        proxy_read_timeout 90s;
-    }
-}
-EOF
+printf '%s@%s\n' "$slug" "$(git rev-parse HEAD)"
 )
 ```
 
-If the file already exists, stop.
+If there is no final revision line, stop. Resolve local edits, a missing scanner, an unexpected branch or a failed review on your workstation. Never use the incoming scanner as a workaround.
 
----
+### 3. Run one command as root
 
-## STEP 59 — Test Nginx
-
-```bash
-nginx -t
-```
-
-Expected result:
-
-```text
-syntax is ok
-test is successful
-```
-
-Do not continue if there are errors or conflicting server name warnings.
-
----
-
-## STEP 60 — Reload Nginx
+Generate and save a unique 40-character project database password using only letters and numbers. Keep your siteAdmin password handy.
 
 ```bash
-systemctl reload nginx
+vps-project
 ```
 
----
+| Prompt | Enter |
+|---|---|
+| Project name | `shop` or another unused lowercase name up to 32 characters. Start with a letter or digit. Hyphens and underscores are allowed. |
+| Website hostname | `shop.example.com` without a protocol or slash |
+| API hostname | `api.shop.example.com` |
+| Full project or backend | Paste the reviewed revision line. Unlock the deploy SSH key if asked. |
+| Frontend | Only for split repositories. Paste the frontend revision line. |
+| Nano | Only when an app has no .env. Follow the next section. |
+| MongoDB login | Enter the siteAdmin password, then the new project password, then repeat the project password for the application. |
+| Certbot | On first use, provide a working email and review the terms. |
 
-## STEP 61 — Install Frontend SSL Certificate
+The script rejects partial layouts. It checks both applications before putting the project directory in place. It reserves available backend and frontend ports starting at 5000 and 3000, creates `app_shop` with a dedicated `user_shop`, installs dependencies, generates Prisma Client, applies the initial schema, builds both apps and saves PM2. It tests loopback, requests HTTPS for both names and checks both public URLs. A refusal or failed check means stop and read [recovery](#operate).
 
-Make sure your frontend domain points to the VPS.
+### How the environment works
 
-```bash
-certbot --nginx --redirect -d "$SITE"
-```
+Each app is checked independently with `git ls-files -- .env` inside its own directory. Both are tracked in this starter. The command keeps them in place and sets mode 600. It preserves an existing untracked file on retry. If a tracked file is missing it stops. If no file is tracked or present, Nano opens a new file with the exact key names from this starter. Fill the values privately. Save with **Ctrl+O**, **Enter**, **Ctrl+X**. Never paste credentials into chat or shell commands.
 
-Wait for successful certificate installation.
+- For backend setup, enter project-specific signing secrets, expiry settings, bcrypt cost and credentials for the providers used by your app. Use fresh production credentials. Keep unused keys present. Never put secrets in the frontend. Keep all five frontend keys present. The installer supplies their values during build and launch.
+- Leave the following backend fields blank in a new template if desired. The installer supplies `DATABASE_URL`, `NODE_ENV`, `PORT`, `FRONTEND_BASE_URL`, `RESET_PASS_LINK`, `GOOGLE_CALLBACK_URL` and `FACEBOOK_CALLBACK_URL`. It also passes `VPS_MODE=true` at runtime. Tracked files remain byte-for-byte unchanged. The VPS values take precedence so a committed development URL cannot redirect Prisma to a different database.
+- Private overrides live in `/home/deploy/.config/vps-project/shop.json`. Keep this file, PM2 dumps, logs and repository access private. Anyone with repository read access can read tracked credentials. Projects under the same Linux account share its access. Use separate hosts for mutually untrusted projects.
+- Browser requests use `https://shop.example.com/api/v1` for both public API URL keys and `wss://shop.example.com/ws` for sockets. Nginx forwards both to Express. This avoids a cross-origin browser request with the starter's localhost-only CORS list. The API hostname remains available to non-browser clients. Register `https://shop.example.com/api/v1/auth/google/callback` and the corresponding Facebook callback with your providers if enabled.
+- The [Next.js standalone server](https://nextjs.org/docs/app/api-reference/config/next-config-js/output) needs static assets and public files copied beside it. The command handles that and also supports ordinary Next.js server builds. The [Nginx WebSocket proxy](https://nginx.org/en/docs/http/websocket.html) forwards upgrade headers.
 
----
+### 4. Verify before accepting users
 
-## STEP 62 — Test Automatic SSL Renewal
+Open both HTTPS URLs. Expect the website and a successful API response on the API homepage. In browser developer tools check that login calls the website's `/api/v1/` path, no request targets localhost, and the socket gets HTTP 101. Test a new account, login, a database write, password recovery and the providers you use. Check backups. Verify certificate renewal as root.
 
 ```bash
 certbot renew --dry-run
 ```
 
-Wait for successful completion.
+<a id="operate"></a>
+# Part 4 — Updates and recovery
 
----
+Run these commands as root, one at a time as needed. The project name is prompted each time.
 
-## STEP 63 — Test Live Website
-
-```bash
-echo "https://$SITE"
-```
-
-Example:
-
-```text
-https://example.com
-```
-
-Open your website in a browser.
-
-Test:
-
-- Website loading
-- Login
-- Registration
-- Loading data from the backend
-- Creating and retrieving database records
-- Important application features
-
----
-
-## STEP 64 — Confirm Both Applications Are Running
-
-```bash
-sudo -iu deploy
-```
-
-```bash
-pm2 list
-```
-
-Expected example:
-
-```text
-shop-backend     online
-shop-frontend    online
-```
-
-Return to root.
-
-```bash
-exit
-```
-
-Confirm MongoDB is running.
-
-```bash
-docker ps --filter name=mongo-rs
-```
-
-After a planned VPS reboot, repeat these checks and test both HTTPS addresses.
-
----
-
-# 🎉 DEPLOYMENT COMPLETE
-
-Your application is now using:
-
-- Self-hosted MongoDB
-- MongoDB authentication
-- Replica set rs0
-- Independent project database credentials
-- Node.js
-- PM2
-- Nginx
-- HTTPS
-
-Your project structure:
-
-```text
-/home/deploy/
-├── .ssh/
-├── .nvm/
-├── .pm2/
-└── projects/
-    └── shop/
-        ├── backend/
-        │   ├── .env
-        │   ├── package.json
-        │   └── node_modules/
-        └── frontend/
-            ├── .env.production
-            ├── package.json
-            └── node_modules/
-```
-
-Your MongoDB storage:
-
-```text
-Docker Volumes
-├── mongo-data
-└── mongo-config
-```
-
-Your Nginx configurations:
-
-```text
-/etc/nginx/conf.d/
-├── api.example.com.conf
-└── example.com.conf
-```
-
-Complete Part 8 before accepting production data.
-
----
-
-# PART 4 — UPDATE BACKEND
-
-Whenever you push ordinary backend code changes to GitHub, open a fresh Termius connection as root.
-
-If dependencies or Prisma schema changed, follow Part 6 before building.
-
-### 1. Switch to Deploy User
-
-```bash
-sudo -iu deploy
-```
-
-### 2. Enter Backend Folder
-
-```bash
-read -rp "Project name: " APP && cd "$HOME/projects/${APP:?}/backend"
-```
-
-Enter your existing project name.
-
-### 3. Pull Latest Code
-
-```bash
-git pull --ff-only
-```
-
-### 4. Build Backend
-
-```bash
-npm run build
-```
-
-### 5. Restart Backend
-
-```bash
-pm2 restart "$APP-backend"
-```
-
-✅ Backend updated.
-
-Test your API.
-
-You do not need to restart MongoDB.
-
----
-
-# PART 5 — UPDATE FRONTEND
-
-Whenever you push ordinary frontend code changes to GitHub, open a fresh Termius connection as root.
-
-If dependencies changed, follow Part 6 before building.
-
-A live Next.js build can temporarily cause page-loading errors. For a planned stop, follow Part 6.
-
-### 1. Switch to Deploy User
-
-```bash
-sudo -iu deploy
-```
-
-### 2. Enter Frontend Folder
-
-```bash
-read -rp "Project name: " APP && cd "$HOME/projects/${APP:?}/frontend"
-```
-
-Enter your existing project name.
-
-### 3. Pull Latest Code
-
-```bash
-git pull --ff-only
-```
-
-### 4. Build Frontend
-
-```bash
-npm run build
-```
-
-### 5. Restart Frontend
-
-```bash
-pm2 restart "$APP-frontend"
-```
-
-✅ Frontend updated.
-
-Open your website and confirm your latest changes appear.
-
----
-
-# PART 6 — SPECIAL UPDATES
-
-You do not need these commands for every code update.
-
-Only use the relevant section when necessary.
-
-| What changed? | Additional action |
+| Situation | Command |
 |---|---|
-| Normal backend code | None |
-| Normal frontend code | None |
-| Backend dependencies | Part 6.1 |
-| Frontend dependencies | Part 6.2 |
-| Prisma schema | Part 6.3 |
-| Backend .env | Part 6.4 |
-| Frontend .env.production | Part 6.5 |
+| Interrupted deployment after the project was registered | `vps-project resume` |
+| New reviewed main commit | `vps-project update` |
+| Rebuild installed revisions after an env edit or a failed update | `vps-project rebuild` |
+| PM2 status | `sudo -iu deploy bash -c '. ~/.nvm/nvm.sh && pm2 list'` |
+| MongoDB container | `docker ps -a --filter name=mongo-rs` |
+| MongoDB primary | `docker exec mongo-rs mongosh --quiet --eval 'db.hello().isWritablePrimary'` |
+| HTTPS or proxy problem | `nginx -t && certbot certificates` |
+| Resource problems | `free -h && df -h && docker stats --no-stream` |
 
----
+**Updates** run a backup first. Use a maintenance window. This is an in-place rebuild of both apps, with possible downtime. Record the old revisions and take a VPS snapshot first. Get the new revision line from Part 3. One repo gets one prompt. Split repositories get two, and Enter keeps the current revision. The updater fetches only main, checks ancestry, rejects incoming environment and Prisma schema differences, then checks out reviewed commits in detached mode. It never publishes from the VPS. If a checkout or build fails, inspect both installed revisions before rebuilding. Restore the pre-update snapshot in isolation if you need to roll back. Preserve any new database writes.
 
-## 6.1 — Backend Dependencies Changed
-
-Complete Part 4 through the Git pull command.
-
-Then run:
-
-```bash
-pm2 stop "$APP-backend"
-```
-
-```bash
-npm ci --include=dev
-```
-
-```bash
-./node_modules/.bin/prisma generate
-```
-
-```bash
-npm run build
-```
-
-```bash
-pm2 restart "$APP-backend"
-```
-
-The backend will be offline during installation and building.
-
----
-
-## 6.2 — Frontend Dependencies Changed
-
-Complete Part 5 through the Git pull command.
-
-Then run:
-
-```bash
-pm2 stop "$APP-frontend"
-```
-
-```bash
-npm ci --include=dev
-```
-
-```bash
-npm run build
-```
-
-```bash
-pm2 restart "$APP-frontend"
-```
-
-The frontend will be offline during installation and building.
-
-If you only want to avoid rebuilding while Next.js is running, follow these commands and skip npm ci.
-
----
-
-## 6.3 — Prisma Schema Changed
-
-Complete Part 4 through the Git pull command.
-
-Then run:
-
-```bash
-./node_modules/.bin/prisma generate
-```
-
-```bash
-npm run build
-```
-
-```bash
-pm2 restart "$APP-backend"
-```
-
-Prisma generate updates Prisma Client.
-
-Database schema and index changes must be handled separately with an appropriate database backup and deployment plan.
-
-Do not automatically run Prisma db push against an existing production database.
-
-Never accept a data-loss warning without understanding the consequences.
-
----
-
-## 6.4 — Change Backend Environment Variables
-
-Connect as root.
+**Environment or database changes** require separate review. Never run Prisma manually against the tracked development URL. Back up first, compare environment keys without printing values, and plan schema changes against the intended project database in staging. Avoid automatic resets and data-loss flags. For a private local correction, use the deploy account, open the relevant file in Nano and run a rebuild. Keep tracked changes in the reviewed source workflow. An edited tracked file will block automatic updates.
 
 ```bash
 sudo -iu deploy
 ```
 
 ```bash
-read -rp "Project name: " APP && cd "$HOME/projects/${APP:?}/backend"
+read -rp 'Project name: ' APP
+cd "$HOME/projects/${APP:?}" && pwd
 ```
 
-```bash
-nano .env
-```
+Confirm the directory before using any of these commands. Run just the one you need. Inspect logs privately.
 
-Edit your environment variables.
+| Task | Command |
+|---|---|
+| Check backend logs | `pm2 logs "$APP-backend" --lines 30 --nostream` |
+| Check frontend logs | `pm2 logs "$APP-frontend" --lines 30 --nostream` |
+| Correct an unfinished template | `nano backend/.env` or `nano frontend/.env` |
+| Correct a mistyped database password in the private URI | `nano "$HOME/.config/vps-project/$APP.json"` |
+| Return to root | `exit` |
 
-Save:
+**If something stops**
 
-1. Ctrl + O
-2. Enter
-3. Ctrl + X
+- Before registration, check SSH, permissions, the two lockfiles, branch and revision. Retry `vps-project` only if no folder or registration exists. Never delete a project to clear an error.
+- After registration, correct the problem and use `vps-project resume`. The root checkpoint is `/var/lib/vps-project/shop.json`. A disconnect between creating a database account and saving the checkpoint needs manual verification. Do not recreate or drop an existing user or database.
+- A 502 means check PM2, application logs and loopback ports with `ss -lnt`. For TLS errors check DNS, ports, certificate names and existing server blocks. Keep the database and application ports closed externally. Do not expose a wildcard listener to fix a failed loopback check.
+- To restart a stopped database use `docker start mongo-rs`. Inspect `docker logs --tail 50 mongo-rs` privately. Confirm it is primary before restarting applications. Do not recreate the key, replica set or volumes.
 
-```bash
-pm2 restart "$APP-backend"
-```
+<a id="migration"></a>
+# Part 5 — Existing database migration
 
-✅ Backend environment updated.
+Changing a URI or running Prisma does not transfer records. Keep existing deployments outside this new-project installer. Take and verify a backup, rehearse a restore on an isolated replica set, pause writes and workers, then transfer the intended application's collections and indexes with compatible MongoDB tools. Exclude system users and unrelated databases. Verify counts, indexes and access, explicitly review the target URI and application secrets, then test reads and writes before switching traffic. Keep the original available for rollback and reconcile writes before switching back.
 
----
+<a id="backups"></a>
 
-## 6.5 — Change Frontend Environment Variables
-
-Connect as root.
-
-```bash
-sudo -iu deploy
-```
-
-```bash
-read -rp "Project name: " APP && cd "$HOME/projects/${APP:?}/frontend"
-```
-
-```bash
-nano .env.production
-```
-
-Edit your environment variables.
-
-Save:
-
-1. Ctrl + O
-2. Enter
-3. Ctrl + X
-
-```bash
-pm2 stop "$APP-frontend"
-```
-
-```bash
-npm run build
-```
-
-```bash
-pm2 restart "$APP-frontend"
-```
-
-✅ Frontend environment updated.
-
-Next.js public environment variables require a new build.
-
-Keep a secure copy of your previous environment settings.
-
-Do not change application ports through these steps because PM2 and Nginx also use those ports.
-
----
-
-# PART 7 — TROUBLESHOOTING AND RECOVERY
-
----
-
-## 7.1 — Check Existing Projects
-
-Run as root:
-
-```bash
-ls -la /home/deploy/projects/
-```
-
-Run as deploy:
-
-```bash
-ls -la ~/projects/
-```
-
----
-
-## 7.2 — Step 46 Says Backend Folder Missing
-
-Check your existing projects.
-
-```bash
-ls -la /home/deploy/projects/
-```
-
-Enter your existing project name again.
-
-```bash
-read -rp "Project name: " APP
-```
-
-Check its contents.
-
-```bash
-ls -la "/home/deploy/projects/$APP/"
-```
-
-You should see:
-
-```text
-backend
-```
-
-Repeat Step 46 after correcting the project name.
-
----
-
-## 7.3 — Step 46 Says Frontend Folder Already Exists
-
-If you already cloned your frontend repository but have not started it:
-
-1. Complete Steps 43–45.
-2. Complete Step 47.
-3. Complete Step 48.
-4. Skip Step 49.
-5. Continue from Step 50.
-
-If your frontend is already running, use Part 5 to update it.
-
-Do not clone the same repository again.
-
----
-
-## 7.4 — Port Already in Use
-
-Run as root:
-
-```bash
-ss -ltnp "sport = :$NUM"
-```
-
-If another application is using the port, choose a different port.
-
-For backend:
-
-```bash
-read -rp "New backend port: " NUM
-```
-
-For frontend:
-
-```bash
-read -rp "New frontend port: " NUM
-```
-
-Repeat the relevant availability check.
-
----
-
-## 7.5 — Nginx Configuration Already Exists
-
-Run as root:
-
-```bash
-ls -la /etc/nginx/conf.d/
-```
-
-Open the existing configuration.
-
-```bash
-nano "/etc/nginx/conf.d/${SITE:?}.conf"
-```
-
-Keep existing Certbot settings.
-
-If the configuration belongs to your application and points to the correct port, skip the Nginx creation step.
-
-If it belongs to another application, choose another hostname.
-
-Test the configuration.
-
-```bash
-nginx -t
-```
-
-Reload only after a successful test.
-
-```bash
-systemctl reload nginx
-```
-
----
-
-## 7.6 — View All Running Applications
-
-Connect as root.
-
-```bash
-sudo -iu deploy
-```
-
-```bash
-pm2 list
-```
-
----
-
-## 7.7 — View Backend Logs
-
-Run as deploy.
-
-```bash
-read -rp "Project name: " APP
-```
-
-```bash
-pm2 logs "$APP-backend" --lines 30 --nostream
-```
-
----
-
-## 7.8 — View Frontend Logs
-
-Run as deploy.
-
-```bash
-read -rp "Project name: " APP
-```
-
-```bash
-pm2 logs "$APP-frontend" --lines 30 --nostream
-```
-
----
-
-## 7.9 — Termius Disconnected During Backend Deployment
-
-Reconnect as root.
-
-Repeat Steps 18, 19 and 20 using your original project name, backend domain and backend port.
-
-Skip the new-project availability test when resuming an existing deployment.
-
-Do not recreate an existing database user.
-
-If you need to continue backend application work:
-
-```bash
-cd /home/deploy && sudo -Hu deploy env APP="$APP" NUM="$NUM" bash -i
-```
-
-```bash
-cd "$HOME/projects/${APP:?}/backend"
-```
-
-```bash
-pm2 list
-```
-
-Continue from your last unfinished step.
-
-Do not start an existing application twice.
-
----
-
-## 7.10 — Termius Disconnected During Frontend Deployment
-
-Reconnect as root.
-
-Repeat Steps 43, 44 and 45 using your original project name, frontend domain and frontend port.
-
-Skip the initial availability test if you already created the frontend folder.
-
-```bash
-cd /home/deploy && sudo -Hu deploy env APP="$APP" NUM="$NUM" bash -i
-```
-
-```bash
-cd "$HOME/projects/${APP:?}/frontend"
-```
-
-```bash
-pm2 list
-```
-
-Continue from your last unfinished step.
-
----
-
-## 7.11 — Git Pull or Build Failed
-
-If Git pull fails, stop before building.
-
-If npm run build fails, do not restart the application.
-
-Fix the error in your code, push the corrected version to GitHub and repeat the appropriate update section.
-
-- Backend — Part 4
-- Frontend — Part 5
-
-Reverting code does not restore database changes.
-
----
-
-## 7.12 — Website Shows 502 Bad Gateway
-
-Check the running applications as deploy.
-
-```bash
-pm2 list
-```
-
-Check the affected application's logs.
-
-Confirm that its running port matches the Nginx configuration.
-
-Also confirm MongoDB is running if your backend cannot start without a database connection.
-
----
-
-## 7.13 — Check MongoDB Status
-
-Run as root.
-
-```bash
-docker ps -a --filter name=mongo-rs
-```
-
-Look for a running container with the name:
-
-```text
-mongo-rs
-```
-
----
-
-## 7.14 — Check MongoDB Logs
-
-Run as root.
-
-```bash
-docker logs --tail 30 mongo-rs
-```
-
----
-
-## 7.15 — Check MongoDB Replica Set
-
-Run as root.
-
-```bash
-docker exec -it mongo-rs mongosh admin -u siteAdmin --quiet --eval 'print(db.hello().setName,db.hello().isWritablePrimary)'
-```
-
-Enter your administrator password.
-
-Expected result:
-
-```text
-rs0 true
-```
-
----
-
-## 7.16 — Start MongoDB If Stopped
-
-Run as root.
-
-```bash
-docker start mongo-rs
-```
-
-Wait approximately 15 seconds and repeat Part 7.15.
-
----
-
-## 7.17 — Restart MongoDB
-
-Only restart MongoDB when necessary.
-
-This temporarily interrupts database access for every project using this MongoDB server.
-
-Run as root:
-
-```bash
-docker restart mongo-rs
-```
-
-Do not delete your MongoDB container volumes.
-
-Do not run rs.initiate() again.
-
----
-
-## 7.18 — View All Databases
-
-Run as root.
-
-```bash
-docker exec -it mongo-rs mongosh admin -u siteAdmin --quiet --eval 'db.adminCommand({listDatabases:1,nameOnly:true}).databases'
-```
-
-Enter your administrator password.
-
-Example result:
-
-```text
-admin
-config
-local
-app_shop
-app_food
-app_travel
-```
-
-An empty application database may not appear until its first collection is created.
-
----
-
-## 7.19 — Database Authentication Failed
-
-Confirm:
-
-- Your project database username is correct.
-- Your project database password is correct.
-- Your database name is correct.
-- Your authSource matches your project database.
-- Your replica set name is rs0.
-- MongoDB is running.
-- DATABASE_URL is loaded from the correct .env file.
-
-Example connection string format:
-
-```env
-DATABASE_URL="mongodb://user_shop:PASSWORD@127.0.0.1:27017/app_shop?authSource=app_shop&replicaSet=rs0&directConnection=true"
-```
-
-Never paste your actual database password into chat.
-
----
-
-## 7.20 — Check VPS Memory
-
-```bash
-free -h
-```
-
----
-
-## 7.21 — Check VPS Disk Space
-
-```bash
-df -h
-```
-
----
-
-## 7.22 — Check Docker Resource Usage
-
-Run as root.
-
-```bash
-docker stats --no-stream mongo-rs
-```
-
----
-
-## 7.23 — Check SSL Certificates
-
-Run as root.
-
-```bash
-certbot certificates
-```
-
----
-
-# PART 8 — AUTOMATIC MONGODB BACKUPS
+# Part 6 — AUTOMATIC MONGODB BACKUPS
 
 Complete this part once per VPS before accepting production data.
 
@@ -2768,278 +1289,3 @@ Verify the backup:
 ```bash
 ls -lh /var/backups/mongo
 ```
-
----
-
-# PART 9 — MOVING AN EXISTING DATABASE
-
-Skip this part for completely new projects.
-
-If your existing application already uses another MongoDB server, changing DATABASE_URL will not transfer its existing data.
-
-Running Prisma db push also does not transfer existing database records.
-
-You must migrate your existing data separately.
-
-## Migration Procedure
-
-1. Create a verified backup of the existing database.
-2. Complete Steps 15A–15E to install local MongoDB.
-3. Configure Part 8 backups.
-4. Enter your existing project name using Step 18.
-5. Complete Step 21A to create the local project database user.
-6. Skip the new-project folder creation and cloning steps.
-7. Pause all application processes and workers that write to the original database.
-8. Export the original database using compatible MongoDB Database Tools.
-9. Restore the application's collections and indexes into the new empty local project database.
-10. Exclude unrelated databases and system users.
-11. Verify collection counts and indexes.
-12. Securely back up your original backend .env outside the repository.
-13. Remove the old DATABASE_URL line from the backend .env.
-14. Run Step 27 from the existing backend directory using your original project name.
-15. Confirm PM2 does not override DATABASE_URL with an old environment value.
-16. Restart your backend.
-17. Test login, registration, existing records and database writes.
-18. Resume production traffic after successful verification.
-
-Keep the original database available until migration is fully verified.
-
-If verification fails, keep writes paused and restore the previous configuration.
-
-Reconcile any new records before switching back.
-
-Never delete the original database immediately after migration.
-
----
-
-# DEPLOY ANOTHER PROJECT
-
-You do not need to repeat Part 1.
-
-You do not need to:
-
-- Create another deploy user.
-- Generate another GitHub SSH key.
-- Reinstall Node.js.
-- Reinstall PM2.
-- Reinstall Nginx.
-- Reinstall Docker.
-- Reinstall MongoDB.
-- Initialize another replica set.
-- Create another MongoDB administrator.
-- Reconfigure the daily backup script.
-
-Simply follow:
-
-1. Part 2 — Complete backend deployment.
-2. Part 3 — Complete frontend deployment.
-
-Use a new project name, different domains and unused ports.
-
-Create a new project database user through Step 21A.
-
-Use the same project name for that project's backend and frontend.
-
-Example:
-
-| Setting | Project 1 | Project 2 |
-|---|---|---|
-| Project name | shop | food |
-| Frontend | shop.com | food.com |
-| Backend | api.shop.com | api.food.com |
-| Frontend port | 3000 | 3001 |
-| Backend port | 5000 | 5001 |
-| Frontend PM2 | shop-frontend | food-frontend |
-| Backend PM2 | shop-backend | food-backend |
-| Database | app_shop | app_food |
-| Database user | user_shop | user_food |
-| MongoDB port | 27017 | 27017 |
-| Replica set | rs0 | rs0 |
-
-The number of projects you can host depends on your VPS memory, CPU, storage, database workload and traffic.
-
----
-
-# USEFUL MONGODB COMMANDS
-
-Run these commands as root.
-
-## View MongoDB Container
-
-```bash
-docker ps --filter name=mongo-rs
-```
-
-## Start MongoDB
-
-```bash
-docker start mongo-rs
-```
-
-## Restart MongoDB
-
-```bash
-docker restart mongo-rs
-```
-
-## View MongoDB Logs
-
-```bash
-docker logs --tail 50 mongo-rs
-```
-
-## View Database Resource Usage
-
-```bash
-docker stats --no-stream mongo-rs
-```
-
-## Open MongoDB Administrator Shell
-
-```bash
-docker exec -it mongo-rs mongosh admin -u siteAdmin
-```
-
-Enter your administrator password.
-
-The following commands run inside the MongoDB shell.
-
-### List Databases
-
-```javascript
-show dbs
-```
-
-### Check Replica Set Status
-
-```javascript
-rs.status()
-```
-
-### Check Primary Status
-
-```javascript
-db.hello().isWritablePrimary
-```
-
-### Exit MongoDB Shell
-
-```javascript
-exit
-```
-
----
-
-# IMPORTANT RULES
-
-1. Run Git, npm, Node.js and PM2 commands as deploy.
-2. Run Docker, MongoDB administration, Nginx, firewall and Certbot commands as root.
-3. Never upload .env files containing secrets to GitHub.
-4. Never share your private SSH key.
-5. Never reuse application ports across running projects.
-6. Never expose MongoDB port 27017 publicly.
-7. Never use the MongoDB administrator account in your application.
-8. Always create separate database credentials for every project.
-9. Never use the same database password for multiple projects.
-10. Never delete MongoDB Docker volumes without a verified recovery plan.
-11. Never run Prisma database reset commands on production.
-12. Never overwrite existing Nginx configurations blindly.
-13. Never use pm2 restart all when updating one application.
-14. Always run pm2 save after adding a new application.
-15. Always stop when a command fails.
-16. Always maintain encrypted off-server database backups.
-17. Always rebuild Next.js after changing public environment variables.
-18. Always complete backend deployment before frontend deployment.
-19. Always use the same project name for both applications.
-20. Keep backend and frontend inside the same project folder.
-21. Make code changes through GitHub and keep the VPS working tree clean.
-22. Apply MongoDB, Docker, Node.js and Ubuntu security updates regularly.
-23. Test database restoration before relying on backups.
-24. Remember that a single-node replica set does not provide automatic failover.
-
----
-
-# QUICK UPDATE CHEAT SHEET
-
-Replace `shop` with your actual project name.
-
-## Backend Update
-
-```bash
-sudo -iu deploy
-```
-
-```bash
-cd ~/projects/shop/backend
-```
-
-```bash
-git pull --ff-only
-```
-
-```bash
-npm run build
-```
-
-```bash
-pm2 restart shop-backend
-```
-
----
-
-## Frontend Update
-
-```bash
-sudo -iu deploy
-```
-
-```bash
-cd ~/projects/shop/frontend
-```
-
-```bash
-git pull --ff-only
-```
-
-```bash
-npm run build
-```
-
-```bash
-pm2 restart shop-frontend
-```
-
-Use Part 6 whenever dependencies, Prisma schema or environment variables change.
-
-You do not need to restart MongoDB after normal application code updates.
-
----
-
-# QUICK REFERENCE
-
-| What you want to do | Follow |
-|---|---|
-| Setup a new VPS | Part 1 |
-| Install MongoDB only | Steps 15A–15E |
-| Create project database | Step 21A |
-| Generate DATABASE_URL | Step 27 |
-| Deploy backend | Part 2 |
-| Deploy frontend | Part 3 |
-| Update backend code | Part 4 |
-| Update frontend code | Part 5 |
-| Update both applications | Part 4, then Part 5 |
-| Update backend dependencies | Part 6.1 |
-| Update frontend dependencies | Part 6.2 |
-| Update Prisma Client | Part 6.3 |
-| Change backend environment | Part 6.4 |
-| Change frontend environment | Part 6.5 |
-| Troubleshoot deployment | Part 7 |
-| Check MongoDB | Part 7.13 |
-| Check replica set | Part 7.15 |
-| Configure daily backups | Part 8 |
-| Migrate existing database | Part 9 |
-| Deploy another project | Repeat Parts 2 and 3 |
-
----
-
-# END OF GUIDE
