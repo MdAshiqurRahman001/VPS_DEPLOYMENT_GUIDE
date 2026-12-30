@@ -1,43 +1,63 @@
-# Deploy a full-stack project from Termius
+# Deploy your website on an Ubuntu VPS with Termius
 
-**First VPS** — Complete Part 1, set up [backups](#backups), then install the [project command](#install) once.
+This guide takes a new server from an empty Ubuntu installation to a working website with HTTPS, a database, photo uploads and outgoing email. It uses **shop** as the example project. Replace example names with your own when prompted.
 
-**Another project** — Go straight to [Part 3](#deploy).
-
-**Already live** — Use [updates and recovery](#operate).
-
-The command for each new project is `vps-project`. It asks for the project name, two hostnames and a reviewed GitHub revision. Supply the full project or the backend first. It asks for a second repository only when the first one contains just the backend. No layout selection, port selection, second clone of the same repo or manual PM2 and Nginx setup.
-
-| One repository | Two repositories |
+| What are you doing? | Start here |
 |---|---|
-| `~/projects/shop/.git/` | `~/projects/shop/backend/.git/` |
-| `~/projects/shop/package.json` | `~/projects/shop/frontend/.git/` |
-| `~/projects/shop/backend/` | `~/projects/shop/backend/` |
-| `~/projects/shop/frontend/` | `~/projects/shop/frontend/` |
+| Setting up a brand-new VPS | [1. Get ready](#ready), then follow the numbered steps |
+| Adding a second website on a configured VPS | [5. Choose storage and email](#services) |
+| Deploying a new version of an existing website | [9. Update, rebuild or change providers](#updates) |
+| Reconnecting after an error | [10. Recover a deployment](#recover) |
+| Moving existing customer data | [11. Plan a migration](#migration) |
 
-Here `~` means `/home/deploy`. Each project gets two PM2 processes, two hostnames, one certificate and its own database and database user on the shared MongoDB replica set `rs0`. Only MongoDB runs in Docker. Do not also start the repository's Docker Compose stack.
+**Once setup is complete**, the command for a new project is `vps-project`. It asks questions and handles the rest. This is a custom command you install in Step 6. It is not included with Ubuntu.
 
-## Before you connect
+> **Before going live** — Use a test domain and an empty database first. The commands and app behavior have been checked locally. A live Ubuntu deployment, restore and email delivery still need verification on your VPS.
 
-- Use an Ubuntu 24.04 or 26.04 LTS x86-64 VPS with AVX, root SSH access, Bash, a password manager and a DNS provider. Keep a second SSH session open during firewall setup. Run each code box separately. Stop at the first unexpected error.
-- Use this for **new, empty project databases**. Existing services, live data and migrations have a [separate checklist](#migration). A single-node replica set provides no failover.
-- Both layouts need the same app contract. Each app has its own npm lockfile and build script. The backend uses Express, Prisma 6 with MongoDB, `npm start`, environment-first dotenv loading, a public HTTP 200 response on `/` and a loopback listener. The frontend uses Next.js server output or standalone output. Use the same env names and API paths as this starter. Root workspaces, nested apps, static exports and different frameworks need adaptations.
-- Use the reviewed version of this starter that includes `VPS_MODE` in `backend/src/config/index.ts`, `src/server.ts` and `src/shared/prisma.ts` under the backend. **Publish the reviewed backend changes before deploying.** The switch binds Express to 127.0.0.1 and skips the fixed development admin seed. It creates no production administrator. Provision an owner through your approved account process. Check separate backends for equivalent behavior and remove default credentials before deployment.
-- This guide has local fixture tests. Run it first with staging domains and a disposable database. A successful HTTP response alone cannot verify login, email, WebSockets or third-party credentials.
+<a id="ready"></a>
+## 1. Get ready
 
-# PART 1 — INITIAL VPS SETUP
+### Where to type
 
-Complete this part only once on a fresh VPS.
+| Label | Where to work |
+|---|---|
+| **Computer** | Your own computer, inside the trusted project folder |
+| **Root** | Termius connected to the VPS as the administrator, usually a prompt ending in `#` |
+| **Deploy** | The same Termius session after you switch to the app account, usually a prompt ending in `$` |
+| **Browser** | Your GitHub, DNS or VPS provider's website |
 
-If your VPS already has Node.js, PM2, Nginx and the deploy user configured, you can start from Step 15A.
+Paste **one complete command box at a time**. Wait for the prompt to return. If a command fails, stop and use [recovery](#recover). Run `whoami` if you forget which account you are using. Passwords often show nothing while you type.
 
-If MongoDB is already configured, verify [backups](#backups) and go to Part 2.
+### What to have ready
 
----
+- A fresh Ubuntu 24.04 or 26.04 LTS x86-64 VPS with AVX support, a public IPv4 address and root SSH access. In Termius, create a host with the VPS IP, SSH port, username and key or password from your provider.
+- A domain you control. Each project needs two unused names, such as `shop.example.com` for the website and `api.shop.example.com` for the backend.
+- GitHub read access to the reviewed code on `main`. Publish the reviewed changes for this starter before deploying. The installer cannot see edits that exist only on your computer.
+- A password manager. Save separate credentials for the database administrator, backup account, SSH key and each project. Replace any credentials previously shared in messages or logs.
 
-## STEP 1 — Update VPS
+### Check your project
 
-Connect to your VPS as root using Termius.
+The installer understands both layouts below. Give it the full project first, or the backend first if you have two repositories.
+
+```text
+One repository                   Two repositories
+/home/deploy/projects/shop/      /home/deploy/projects/shop/
+├── .git/                        ├── backend/
+├── package.json                 │   ├── .git/
+├── backend/                     │   └── package.json
+│   └── package.json             └── frontend/
+└── frontend/                        ├── .git/
+    └── package.json                 └── package.json
+```
+
+Each app needs its own `package.json`, `package-lock.json` and `npm run build`. The backend must support `npm start`, Express, Prisma 6, MongoDB, the same environment keys as this starter and a working `GET /`. The frontend must be a Next.js server build. Both apps must listen on `127.0.0.1`. For the VPS options, use the backend version that includes `VPS_MODE`, the local photo handler and the local mail transport.
+
+This setup runs apps directly on Ubuntu. Docker runs MongoDB only. Leave the project's Docker Compose stack stopped. All projects run under the same Linux user, so only put projects you trust together on this VPS.
+
+<a id="server"></a>
+## 2. Prepare Ubuntu once
+
+### Root · Update the server
 
 ```bash
 apt update
@@ -47,540 +67,325 @@ apt update
 apt upgrade
 ```
 
-Type `Y` and press Enter if requested.
-
-If a reboot is required, reboot and reconnect as root before continuing.
-
----
-
-## STEP 2 — Install Required Software
+If Ubuntu asks for a restart, reboot and reconnect before continuing.
 
 ```bash
-apt install -y python3 ca-certificates git openssh-client curl nano sudo build-essential iproute2 nginx cron certbot python3-certbot-nginx ufw
-```
-
-Enable required services.
-
-```bash
+apt install -y python3 ca-certificates git openssh-client curl nano sudo build-essential iproute2 nginx cron certbot python3-certbot-nginx ufw &&
 systemctl enable --now nginx cron certbot.timer
 ```
 
----
+Nginx sends visitors to the correct project. Certbot sets up HTTPS. Cron runs scheduled jobs such as backups.
 
-## STEP 3 — Configure Firewall
+### Root · Protect your SSH connection
 
-In your VPS provider's firewall, allow the following ports.
+In your VPS provider's firewall, allow your SSH port plus TCP 80 and 443. Keep database and app ports private. This includes 27017, 3000–3999 and 5000–5999.
 
-| Port | Purpose |
-|---|---|
-| 22 | SSH, if using the default port |
-| 80 | HTTP |
-| 443 | HTTPS |
-
-Keep the following ports private.
-
-| Port | Purpose |
-|---|---|
-| 27017 | MongoDB |
-| 3000–3999 | Frontend applications |
-| 5000–5999 | Backend applications |
-
-If you use a custom SSH port, replace 22 with your actual SSH port before enabling the firewall.
+The following block detects the port used by your current SSH session. Check it against the port in Termius. If the number is missing or wrong, stop and check your SSH settings.
 
 ```bash
-ufw allow 22/tcp
+echo "Current SSH port: ${SSH_CONNECTION##* }"
 ```
 
+Keep this session open. Allow SSH before switching on the firewall.
+
 ```bash
+(
+set -e
+port=${SSH_CONNECTION##* }
+[[ "$port" =~ ^[0-9]+$ ]] || exit 1
+ufw allow "$port/tcp"
 ufw allow 80/tcp
-```
-
-```bash
 ufw allow 443/tcp
-```
-
-```bash
 ufw enable
+ufw status
+)
 ```
 
-Type `y` and press Enter if requested.
+**Check now** — Open a second Termius connection. Confirm you can sign in before closing the first one.
 
-Keep your current Termius connection open.
+### Root · Create an account for the apps
 
-Open another Termius connection and confirm you can still log in before closing the original connection.
-
-**Never open MongoDB port 27017 publicly.**
-
----
-
-## STEP 4 — Create One Deploy User
-
-Skip this command if the deploy user already exists.
+Skip the first box if the `deploy` user already exists. Keep this account out of the Docker group.
 
 ```bash
 adduser --disabled-password --gecos "" deploy
 ```
 
-This creates the following directory.
-
-```text
-/home/deploy
-```
-
----
-
-## STEP 5 — Configure Automatic PM2 Recovery
-
-This allows saved applications to start automatically after a VPS reboot.
-
-Skip this command if deploy already has PM2 startup configured.
+The next box tells PM2 to restore saved apps after a reboot. Skip it if automatic PM2 startup is already configured.
 
 ```bash
 echo '@reboot deploy /bin/bash -c "source /home/deploy/.nvm/nvm.sh && pm2 resurrect"' > /etc/cron.d/deploy-pm2
 ```
 
----
-
-## STEP 6 — Switch to Deploy User
+Switch to the new account.
 
 ```bash
 sudo -iu deploy
 ```
 
-Your terminal should now show something similar to:
+### Deploy · Install Node.js and PM2
 
-```text
-deploy@your-server:~$
-```
-
----
-
-## STEP 7 — Install NVM
+Node.js runs your JavaScript apps. PM2 keeps them running after you disconnect. NVM lets you select Node.js 22.
 
 ```bash
-git clone --depth 1 --branch v0.42.0 https://github.com/nvm-sh/nvm.git ~/.nvm
-```
-
-```bash
-echo '. "$HOME/.nvm/nvm.sh"' >> ~/.bashrc
-```
-
-```bash
+git clone --depth 1 --branch v0.42.0 https://github.com/nvm-sh/nvm.git ~/.nvm &&
+echo '. "$HOME/.nvm/nvm.sh"' >> ~/.bashrc &&
 . "$HOME/.nvm/nvm.sh"
 ```
 
----
-
-## STEP 8 — Install Node.js
-
 ```bash
-nvm install 22
-```
-
-```bash
-nvm alias default 22
-```
-
----
-
-## STEP 9 — Install PM2
-
-```bash
-npm install -g pm2@6
-```
-
----
-
-## STEP 10 — Create Required Folders
-
-```bash
+nvm install 22 &&
+nvm alias default 22 &&
+npm install -g pm2@6 &&
 install -d -m 700 ~/.ssh ~/projects
 ```
 
----
+```bash
+node --version
+pm2 --version
+```
 
-## STEP 11 — Generate GitHub SSH Key
+Expect a Node version starting with `v22.` and a PM2 version starting with `6.`.
 
-You only need one GitHub SSH key for all repositories accessible to your GitHub account.
+### Deploy · Let the VPS read GitHub
 
-This key is separate from your Termius login key.
+If you already have a working deploy SSH key, skip key creation. Never overwrite an existing key.
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -C production-vps
 ```
 
-Enter a passphrase.
-
-Enter the same passphrase again.
-
-Remember this passphrase because GitHub operations may ask for it later.
-
-If asked to overwrite an existing SSH key, answer `no`.
-
----
-
-## STEP 12 — Copy Public SSH Key
+Set a passphrase and save it. Display the **public** key.
 
 ```bash
 cat ~/.ssh/id_ed25519.pub
 ```
 
-Copy the entire output starting with:
+**Browser** — Copy the line starting with `ssh-ed25519`. Open [GitHub SSH keys](https://github.com/settings/keys), choose **New SSH key**, select **Authentication Key**, paste the public key and save. Prefer a GitHub account with read-only access to your project repositories. Never copy the private key.
 
-```text
-ssh-ed25519
-```
-
----
-
-## STEP 13 — Add SSH Key to GitHub
-
-1. Open GitHub.
-2. Click your profile picture.
-3. Open Settings.
-4. Open SSH and GPG keys.
-5. Click New SSH key.
-
-Direct link:
-
-https://github.com/settings/keys
-
-Enter the following information.
-
-| Field | Value |
-|---|---|
-| Title | Production VPS |
-| Key type | Authentication Key |
-| Key | Paste your public SSH key |
-
-Click Add SSH key.
-
-If your organization requires SSO, authorize the SSH key for that organization.
-
-Prefer a GitHub account with read-only repository access.
-
-Never share your private SSH key.
-
----
-
-## STEP 14 — Test GitHub Connection
+**Deploy** — Test the connection.
 
 ```bash
 ssh -T git@github.com
 ```
 
-On the first connection, compare the displayed fingerprint with GitHub's official fingerprints.
+On your first connection, compare the fingerprint with [GitHub's published fingerprints](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints) before accepting. A successful authentication message followed by “does not provide shell access” is expected.
 
-https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
-
-If it matches, type:
-
-```text
-yes
-```
-
-Enter your SSH key passphrase if requested.
-
-Expected result:
-
-```text
-Hi username! You've successfully authenticated, but GitHub does not provide shell access.
-```
-
-This means the connection is successful.
-
-The no-shell message and exit code 1 are normal.
-
----
-
-## STEP 15 — Return to Root
+Return to root.
 
 ```bash
 exit
 ```
 
----
+<a id="database"></a>
+## 3. Set up MongoDB once
 
-# INSTALL SELF-HOSTED MONGODB
+**Root throughout this step.** All projects share one MongoDB server. Each project gets its own database and password. A replica set named `rs0` enables database transactions. This single server has no automatic failover.
 
-Complete Steps 15A–15E only once per VPS.
-
-You can reuse the same MongoDB installation for every future project.
-
----
-
-## STEP 15A — Install Docker
-
-You must be connected as root.
-
-### Check CPU Compatibility
+### Check the VPS before creating storage
 
 ```bash
 grep -qm1 -w avx /proc/cpuinfo && echo Ready || echo 'STOP: AVX unavailable'
 ```
 
-Expected result:
-
-```text
-Ready
-```
-
-If AVX is unavailable, stop. Your VPS CPU configuration is incompatible with this MongoDB installation.
-
-### Install Docker
-
-Skip the installation command if Docker is already installed.
+Continue only if you see `Ready`. Skip the package installation if Docker is already installed.
 
 ```bash
-apt update
-```
-
-```bash
-apt install -y docker.io cron iproute2
-```
-
-```bash
+apt update &&
+apt install -y docker.io cron iproute2 &&
 systemctl enable --now docker cron
 ```
-
-### Check Docker
 
 ```bash
 docker version
 ```
 
-Confirm the Docker Server version is 28 or newer before proceeding. For older versions, use the [Docker Ubuntu installer](https://docs.docker.com/engine/install/ubuntu/) and verify again. See [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/) for the localhost caveat on older releases.
-
-Do not add the deploy user to the Docker group.
-
-### Check MongoDB Port
+Check the **Server** version. Use Docker 28 or later. If Ubuntu installed an older release, follow the [official Ubuntu installation guide](https://docs.docker.com/engine/install/ubuntu/) and verify again before proceeding. See [Docker's localhost publishing notes](https://docs.docker.com/engine/network/port-publishing/).
 
 ```bash
-ss -Hlt 'sport = :27017'
-```
-
-If nothing appears, continue.
-
-If another MongoDB server is already listening, stop and inspect the existing installation.
-
-### Check Existing Containers
-
-```bash
-docker ps -a
-```
-
-### Check Existing Storage Volumes
-
-```bash
+ss -Hlt 'sport = :27017' &&
+docker ps -a &&
 docker volume ls
 ```
 
-If any of the following already exist, stop before creating another installation.
+Stop if port 27017 is occupied, a container named `mongo-rs` exists, or you see volumes named `mongo-data` or `mongo-config`. Investigate the existing installation. Never delete volumes to make these commands work.
 
-```text
-mongo-rs
-mongo-data
-mongo-config
-```
+### Create storage and start MongoDB
 
-Do not delete existing database volumes.
-
----
-
-## STEP 15B — Install MongoDB Community Edition
-
-### Download MongoDB
+The volumes keep the database and its authentication key when the container restarts.
 
 ```bash
-docker pull mongo:8.0
-```
-
-Wait until the download finishes.
-
-### Create MongoDB Data Storage
-
-```bash
-docker volume create mongo-data
-```
-
-### Create MongoDB Configuration Storage
-
-```bash
+docker pull mongo:8.0 &&
+docker volume create mongo-data &&
 docker volume create mongo-config
 ```
 
-These volumes keep your database and replica set key persistent across container restarts.
-
-### Generate Private Replica Set Key
-
-Copy the entire command box.
+Generate the private replica set key **once**.
 
 ```bash
 docker run --rm -v mongo-data:/data/db -v mongo-config:/data/configdb --entrypoint bash mongo:8.0 -ec 'test ! -e /data/configdb/rs.key; test ! -e /data/db/WiredTiger; openssl rand -base64 512 > /data/configdb/rs.key; chmod 400 /data/configdb/rs.key; chown mongodb:mongodb /data/db /data/configdb /data/configdb/rs.key'
 ```
 
-This generates the internal authentication key required by the replica set.
-
-Run this command only once.
-
----
-
-## STEP 15C — Start MongoDB
-
-### Create a Dedicated Docker Network
+Create the private network and start MongoDB.
 
 ```bash
-docker network create mongo-private
-```
-
-Do not attach other application containers to this network.
-
-### Start MongoDB With Authentication
-
-Copy the entire following command.
-
-```bash
+docker network create mongo-private &&
 docker run -d --restart unless-stopped --name mongo-rs --network mongo-private -p 127.0.0.1:27017:27017 --user mongodb -e HOME=/tmp -v mongo-data:/data/db -v mongo-config:/data/configdb --entrypoint mongod mongo:8.0 --bind_ip_all --replSet rs0 --auth --keyFile /data/configdb/rs.key
 ```
 
-Wait approximately 15 seconds.
-
-### Confirm MongoDB Is Running Locally
+Wait about 15 seconds, then check the published port.
 
 ```bash
 docker port mongo-rs 27017
 ```
 
-Expected result:
+The only expected address is **`127.0.0.1:27017`**. Stop if the address is public.
 
-```text
-127.0.0.1:27017
-```
+### Initialize the replica set and create the administrator
 
-The `--bind_ip_all` setting applies inside the dedicated Docker network.
-
-The VPS publishes MongoDB only on its localhost address.
-
-**Do not change the port mapping to 0.0.0.0 or remove the 127.0.0.1 prefix.**
-
----
-
-## STEP 15D — Initialize MongoDB Replica Set
-
-Run this command only once.
+Run this once.
 
 ```bash
 docker exec mongo-rs mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
 ```
 
-Expected result:
-
-```text
-{ ok: 1 }
-```
-
-Wait approximately 10 seconds.
-
-### Confirm Replica Set Is Ready
+Wait about 10 seconds, then run the following check. Repeat only this check until it returns `true`.
 
 ```bash
 docker exec mongo-rs mongosh --quiet --eval 'db.hello().isWritablePrimary'
 ```
 
-Expected result:
-
-```text
-true
-```
-
-If it returns false, wait a few seconds and repeat the last command.
-
-Do not continue until it returns true.
-
----
-
-## STEP 15E — Create MongoDB Administrator
-
-Create the administrator immediately after initializing the replica set.
-
-This account will manage your databases and database users.
-
-### Administrator Information
-
-| Setting | Value |
-|---|---|
-| Username | siteAdmin |
-| Authentication database | admin |
-| Permission | root |
-| Password | Your own secure password |
-
-Generate a strong, unique password using your password manager.
-
-Save it securely.
-
-### Create Administrator
+Create a strong, unique password for `siteAdmin`. Save it now. Run the following command and enter that password.
 
 ```bash
 docker exec -it mongo-rs mongosh admin --quiet --eval 'db.createUser({user:"siteAdmin",pwd:passwordPrompt(),roles:["root"]})'
 ```
 
-Enter your administrator password when prompted.
-
-Your password will remain hidden while typing.
-
-Expected result includes:
-
-```text
-ok: 1
-```
-
-### Test Administrator Login
+Test the login with the same password.
 
 ```bash
 docker exec -it mongo-rs mongosh admin -u siteAdmin --quiet --eval 'print(db.hello().setName,db.hello().isWritablePrimary)'
 ```
 
-Enter your MongoDB administrator password.
+**Expected result** — `rs0 true`. Keep this password for administration. The installer creates a separate account for each app.
 
-Expected result:
+<a id="backups"></a>
+## 4. Schedule database backups
 
-```text
-rs0 true
+**Root.** Do this once before adding projects. Updates also use this backup script.
+
+1. Generate a new **40-character password using letters and numbers only** for `dailyBackup`. Save it separately from `siteAdmin`.
+2. Run this box. Enter the administrator password first and the new backup password second.
+
+```bash
+docker exec -it mongo-rs mongosh admin -u siteAdmin --quiet --eval 'print("Enter backup password"); db.createUser({user:"dailyBackup",pwd:passwordPrompt(),roles:["backup"]})'
 ```
 
-### Important
+3. Run the next box and repeat the **backup password**. It is stored in a file only root can read.
 
-- Save the administrator password in your password manager.
-- Never use this administrator account inside application .env files.
-- Never share this password with another project.
-- Never commit this password to GitHub.
-- Configure the backup section backups before accepting production data.
+```bash
+(
+set -eC
+umask 077
+read -rsp "Backup password: " PASS
+echo
+[[ "$PASS" =~ ^[A-Za-z0-9]{40}$ ]] || exit 1
+printf 'password: "%s"\n' "$PASS" > /root/mongo-backup.yml
+)
+```
 
----
+4. Create the folder and install the daily job. Skip installation if you have already set it up.
 
-# ✅ INITIAL VPS AND MONGODB SETUP COMPLETE
+```bash
+install -d -m 700 /var/backups/mongo
+```
 
-Your VPS now has:
+```bash
+cat > /etc/cron.daily/mongo-backup <<'EOF'
+#!/bin/bash
+set -eu
+umask 077
 
-- Node.js
-- npm
-- PM2
-- Nginx
-- Certbot
-- GitHub SSH access
-- Docker
-- MongoDB Community Edition
-- MongoDB authentication
-- MongoDB replica set
-- Persistent database storage
-- Automatic MongoDB restart
+cd /var/backups/mongo
 
-Next complete [backups](#backups), then return to Part 2. You do not need to repeat Part 1 for another project.
+file="rs0-$(date -u +%F-%H%M%S).gz"
+
+docker exec -i -u root mongo-rs mongodump --config=/dev/stdin --username=dailyBackup --authenticationDatabase=admin --archive --gzip --oplog < /root/mongo-backup.yml > "$file.partial"
+
+test -s "$file.partial"
+
+mv "$file.partial" "$file"
+
+find . -maxdepth 1 -name 'rs0-*.gz' -type f -mtime +6 -delete
+EOF
+```
+
+5. Enable it, run it once and list the backups.
+
+```bash
+chmod 700 /etc/cron.daily/mongo-backup &&
+/etc/cron.daily/mongo-backup &&
+ls -lh /var/backups/mongo
+```
+
+Look for a nonempty `.gz` file. A `.partial` file indicates an incomplete backup. The job keeps about seven days of backups. Arrange encrypted copies away from the VPS and test restoring them on an isolated database. Photos need their own backup in Step 5.
+
+<a id="services"></a>
+## 5. Choose storage and email
+
+**Pick one row for this project.** You can choose a different row for your next project. The installer will ask for these two words in Step 7.
+
+| What you want | Photo storage | Outgoing mail | Prepare before deployment |
+|---|---|---|---|
+| Photos on the VPS, email through Brevo | `vps` | `brevo` | Photo backup and Brevo credentials |
+| Everything on the VPS | `vps` | `vps` | Photo backup and [mail setup](#mail) |
+| Cloudinary photos, email from the VPS | `cloudinary` | `vps` | Cloudinary credentials and [mail setup](#mail) |
+| Both services hosted elsewhere | `cloudinary` | `brevo` | Both providers' credentials |
+
+**For a first deployment**, VPS photos with Brevo is the simplest way to keep photos on your server. Choose VPS email only after you confirm that the server can deliver messages directly.
+
+### If you choose VPS photos
+
+**Root.** The app saves public photos outside the code folder, for example in `/home/deploy/uploads/shop/`. A rebuild leaves them in place. Photos are available at URLs like `https://api.shop.example.com/uploads/<id>.webp`. Anyone with the link can see the photo. Keep private documents elsewhere.
+
+The app accepts one JPEG, PNG or WebP image up to 5 MiB and 20 megapixels. It creates a still WebP with a maximum side of 2048 pixels. [OWASP explains why uploaded files need validation](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+
+Install the daily photo backup **once per VPS**. It starts creating archives when the uploads folder exists.
+
+```bash
+(
+set -euC
+install -d -m 700 /var/backups/vps-uploads
+cat > /etc/cron.daily/vps-uploads <<'BACKUP'
+#!/bin/bash
+set -eu
+umask 077
+test -d /home/deploy/uploads || exit 0
+cd /var/backups/vps-uploads
+file="uploads-$(date -u +%F-%H%M%S).tar.gz"
+sudo -Hu deploy tar -C /home/deploy -czf - uploads > "$file.partial"
+tar -tzf "$file.partial" >/dev/null
+mv "$file.partial" "$file"
+find . -maxdepth 1 -name 'uploads-*.tar.gz' -type f -mtime +6 -delete
+BACKUP
+chmod 700 /etc/cron.daily/vps-uploads
+)
+```
+
+### If you choose Cloudinary or Brevo
+
+Have the selected provider's credentials ready for Step 7. For Brevo, confirm the sender configured in `backend/src/shared/emailSender.ts` is verified in your Brevo account. If the address belongs to another project, change it in the reviewed source before deployment.
+
+### If you choose VPS email
+
+Complete [the send-only mail setup](#mail) once, then come back here. It needs a domain you control and a provider that allows outbound mail. It does not create inboxes.
 
 <a id="install"></a>
-# Part 2 — Install the project command once
+## 6. Install the deployment command once
 
-Use a root Termius session. If you used an earlier version of the guide, confirm the prerequisites in Part 1, including Docker 28+, Node 22, SSH access for deploy, and the daily backup. Install Python and set up a certificate renewal hook.
+**Root.** If this version of `vps-project` is already installed, go to [Step 7](#deploy). On an older installation, see [upgrade instructions](#upgrade).
+
+First, set up a small script that reloads Nginx after Certbot renews a certificate. Skip this box if `/etc/letsencrypt/renewal-hooks/deploy/vps-nginx` already exists and performs this check.
 
 ```bash
 apt install -y python3 nano iproute2
@@ -593,7 +398,10 @@ install -d -m 755 /var/www/html /etc/letsencrypt/renewal-hooks/deploy
 )
 ```
 
-Paste the following **single box once**. It installs a root-owned command. Application code, SSH, npm, Prisma and PM2 run as deploy. Root handles only system tasks. If the destination already exists, inspect it before replacing anything.
+The next box is long because it contains the complete installer. **Expand it and paste the entire box once** into Termius, including the first and last parentheses. You do not need to edit it. In a plain text editor, copy the lines between the Bash fences. Only install a copy you trust.
+
+<details>
+<summary><strong>Show the one-time installer for vps-project</strong></summary>
 
 ```bash
 (
@@ -779,10 +587,28 @@ def worker(c, action):
     settings = json.loads(private.read_text())
     back, front = base/'backend', base/'frontend'
     be = dict(os.environ, **settings['backend'])
+    if 'uploads' in c:
+        be.update(UPLOAD_PROVIDER=c['uploads'], MAIL_PROVIDER=c['mail'])
+        folder = HOME/'uploads'/app
+        if c['uploads']=='vps':
+            check('VPS_UPLOAD_DIR' in (back/'src/config/index.ts').read_text(), 'Install the VPS upload changes first')
+            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if folder.is_dir():
+            check(folder.resolve()==folder, 'Linked upload directory')
+            be.update(VPS_UPLOAD_DIR=str(folder), VPS_UPLOAD_ORIGIN='https://'+c['api'])
+        if c['mail']=='vps':
+            check('VPS_MAIL_FROM' in (back/'src/config/index.ts').read_text(), 'Install the VPS email changes first')
+            be.update(VPS_MAIL_FROM=c['sender'])
     fe = dict(os.environ, **settings['frontend'])
     fe.update(PORT=str(c['fp']), HOSTNAME='127.0.0.1', NODE_ENV='production')
     run('node','-e', """
 const env = require('node:util').parseEnv(require('fs').readFileSync('.env','utf8'));
+const required = [];
+if (process.env.UPLOAD_PROVIDER === 'cloudinary') required.push('CLOUDINARY_CLOUD_NAME','CLOUDINARY_API_KEY','CLOUDINARY_API_SECRET');
+if (process.env.MAIL_PROVIDER === 'brevo') required.push('BREVO_SMTP_USER','BREVO_SMTP_PASS');
+for (const key of required) {
+  if (!env[key]?.trim()) { console.error('Missing ' + key); process.exitCode = 1; }
+}
 for (const key of ['JWT_SECRET','REFRESH_TOKEN_SECRET','RESET_PASS_TOKEN','BCRYPT_SALT_ROUNDS','EXPIRES_IN','REFRESH_TOKEN_EXPIRES_IN','RESET_PASS_TOKEN_EXPIRES_IN']) {
   if (!env[key]?.trim()) { console.error('Missing ' + key); process.exitCode = 1; }
 }
@@ -907,9 +733,24 @@ def main():
             sys.exit('Another deployment is running. Wait for it to finish.')
         deploy_project()
 
+def providers(c):
+    c['uploads'] = ask('Photo storage (vps/cloudinary)', 'vps|cloudinary')
+    c['mail'] = ask('Outgoing mail (vps/brevo)', 'vps|brevo')
+    if c['mail']=='vps':
+        run('systemctl','is-active','--quiet','opendkim')
+        domain = output('postconf','-h','mydomain')
+        check(output('postconf','-h','inet_interfaces')=='loopback-only', 'Review Postfix listener')
+        check(output('postconf','-h','smtpd_milters')=='inet:127.0.0.1:8891', 'Review DKIM signing')
+        with socket.create_connection(('127.0.0.1',25),timeout=5) as smtp:
+            check(smtp.recv(512).startswith(b'220'), 'Postfix SMTP unavailable')
+            smtp.sendall(b'QUIT\r\n')
+        c['sender'] = ask('Verified sender address at '+domain,r'[a-z0-9][a-z0-9._+-]*@'+re.escape(domain))
+    else:
+        c.pop('sender',None)
+
 def deploy_project():
     mode = sys.argv[1:] or ['new']
-    check(mode in (['new'],['resume'],['rebuild'],['update']), 'Use new, resume, update or rebuild')
+    check(mode in (['new'],['resume'],['rebuild'],['update'],['providers']), 'Use new, resume, update, providers or rebuild')
     app = ask('Project name',r'[a-z0-9][a-z0-9_-]{0,31}')
     file = STATE/(app+'.json')
     def save(step):
@@ -935,15 +776,20 @@ def deploy_project():
         check(not Path('/etc/nginx/conf.d/vps-'+app+'.conf').exists(), 'Nginx file exists')
         check(not Path('/etc/letsencrypt/live/vps-'+app).exists(), 'Certificate name exists')
         c = dict(app=app,web=web,api=api,bp=free_port(5000,used),fp=free_port(3000,used))
+        providers(c)
         as_deploy(c,'prepare')
         save('env')
     else:
         check(file.exists(), 'Unknown project')
         c = json.loads(file.read_text())
     print('Backend port',c['bp'],'Frontend port',c['fp'])
-    if mode in (['rebuild'],['update']):
+    if mode in (['rebuild'],['update'],['providers']):
         check(c['step']=='done', 'Use resume first')
+        if mode==['providers']:
+            providers(c)
         run('/etc/cron.daily/mongo-backup')
+        if mode==['providers']:
+            save('done')
         as_deploy(c,mode[0])
         for site in (c['web'],c['api']):
             probe('https://'+site+'/')
@@ -984,18 +830,48 @@ echo "Installed vps-project"
 )
 ```
 
+</details>
+
+**Expected result** — `Installed vps-project`. Verify the path.
+
+```bash
+command -v vps-project
+```
+
+You should see `/usr/local/bin/vps-project`. The command handles system settings as root and runs Git, npm and the app processes as deploy.
+
 <a id="deploy"></a>
-# Part 3 — Deploy a new project
+## 7. Deploy a new project
 
-### 1. Point DNS to the VPS
+Repeat this step for each new website. Leave the existing database server and existing project folders in place.
 
-Set two DNS-only A records, for example `shop.example.com` and `api.shop.example.com`, to the VPS IPv4 address. This configuration listens on IPv4. Remove stale AAAA records for those names. Confirm both resolve to the correct server and ports 80 and 443 are reachable. Choose fresh hostnames without existing Nginx routes, wildcard conflicts or certificates.
+### A. Browser · Point your domain to the VPS
 
-### 2. Get the reviewed revision on your computer
+In your DNS dashboard, add two **A records** pointing to your VPS public IPv4 address. For the example domain `example.com`, use the following names.
 
-Run this in the **local, trusted project folder** after review and publication. For split projects run it once per repo. The output looks like `owner/shop@<40 hex digits>`. Keep the entire line. Never copy an unreviewed hash from the live branch. The installer checks GitHub main against this value before checking out files.
+| DNS name | Visitors use it for |
+|---|---|
+| `shop` | `shop.example.com`, the website |
+| `api.shop` | `api.shop.example.com`, the backend |
 
-For this starter follow [Git security](../RULEBOOK.md#git-security-mandatory-always-apply) and the [command checklist](../GUIDELINE.md#git-security-how-to) on the trusted workstation first. Verify the intended owner, main branch, changes and GitHub checks, including both sides and incoming history for updates. This helper also checks the local guard against its workflow pin. On independent repos without the starter guard, complete your own code and dependency review before using the helper. A matching hash identifies the reviewed code. It cannot determine whether the code is safe.
+Use DNS-only mode during setup. These instructions configure IPv4. Check for conflicting IPv6 records, existing Nginx sites and certificates before using either name. Do not redirect an existing live site without a migration plan.
+
+**Root** — Run this box and enter each hostname without `https://` or a slash. Both must show your VPS address before you continue.
+
+```bash
+(
+for label in Website API; do
+  read -rp "$label hostname: " name
+  getent ahostsv4 "$name" | awk '{print $1}' | sort -u
+done
+)
+```
+
+### B. Computer · Identify the exact code to deploy
+
+Open a terminal in the trusted local repository on your computer. For two repositories, do this in each folder. This step produces a single line like `owner/shop@<40 hexadecimal characters>`. Save the entire line for the next step.
+
+First review and publish the code on `main`. For this starter, follow the [repository security rules](../RULEBOOK.md#git-security-mandatory-always-apply) and [review commands](../GUIDELINE.md#git-security-how-to). Verify the GitHub owner, branch, checks, local files and incoming changes. For other repositories, review their code and dependencies too. The helper checks this starter's local scanner against the trusted workflow. The VPS rejects a different revision. Matching a revision proves which code you selected, so review it before using it.
 
 ```bash
 (
@@ -1024,11 +900,11 @@ printf '%s@%s\n' "$slug" "$(git rev-parse HEAD)"
 )
 ```
 
-If there is no final revision line, stop. Resolve local edits, a missing scanner, an unexpected branch or a failed review on your workstation. Never use the incoming scanner as a workaround.
+**Stop if there is no final revision line.** Check for unpublished changes, the wrong branch, a failed scan or an unexpected remote. Keep local work intact.
 
-### 3. Run one command as root
+### C. Root · Start the deployment
 
-Generate and save a unique 40-character project database password using only letters and numbers. Keep your siteAdmin password handy.
+Generate a unique project database password with **exactly 40 letters and digits**. Keep it and the `siteAdmin` password ready. Then run one command.
 
 ```bash
 vps-project
@@ -1039,62 +915,143 @@ vps-project
 | Project name | `shop` or another unused lowercase name up to 32 characters. Start with a letter or digit. Hyphens and underscores are allowed. |
 | Website hostname | `shop.example.com` without a protocol or slash |
 | API hostname | `api.shop.example.com` |
+| Photo storage | `vps` for persistent local images or `cloudinary` |
+| Outgoing mail | `vps` for local Postfix or `brevo` |
+| Verified sender | For local mail only, enter the complete address on the configured signing domain |
 | Full project or backend | Paste the reviewed revision line. Unlock the deploy SSH key if asked. |
 | Frontend | Only for split repositories. Paste the frontend revision line. |
 | Nano | Only when an app has no .env. Follow the next section. |
 | MongoDB login | Enter the siteAdmin password, then the new project password, then repeat the project password for the application. |
 | Certbot | On first use, provide a working email and review the terms. |
 
-The script rejects partial layouts. It checks both applications before putting the project directory in place. It reserves available backend and frontend ports starting at 5000 and 3000, creates `app_shop` with a dedicated `user_shop`, installs dependencies, generates Prisma Client, applies the initial schema, builds both apps and saves PM2. It tests loopback, requests HTTPS for both names and checks both public URLs. A refusal or failed check means stop and read [recovery](#operate).
+**What happens next** — The installer checks the code layout, picks free ports, creates the project's database user and builds both apps. PM2 starts the website and backend. Nginx connects your domains to them. Certbot requests an HTTPS certificate. Wait for `Installation complete` before moving on.
 
-### How the environment works
+### D. If the Nano text editor opens
 
-Each app is checked independently with `git ls-files -- .env` inside its own directory. Both are tracked in this starter. The command keeps them in place and sets mode 600. It preserves an existing untracked file on retry. If a tracked file is missing it stops. If no file is tracked or present, Nano opens a new file with the exact key names from this starter. Fill the values privately. Save with **Ctrl+O**, **Enter**, **Ctrl+X**. Never paste credentials into chat or shell commands.
+The installer checks the backend and frontend separately. Both `.env` files are tracked in this starter.
 
-- For backend setup, enter project-specific signing secrets, expiry settings, bcrypt cost and credentials for the providers used by your app. Use fresh production credentials. Keep unused keys present. Never put secrets in the frontend. Keep all five frontend keys present. The installer supplies their values during build and launch.
-- Leave the following backend fields blank in a new template if desired. The installer supplies `DATABASE_URL`, `NODE_ENV`, `PORT`, `FRONTEND_BASE_URL`, `RESET_PASS_LINK`, `GOOGLE_CALLBACK_URL` and `FACEBOOK_CALLBACK_URL`. It also passes `VPS_MODE=true` at runtime. Tracked files remain byte-for-byte unchanged. The VPS values take precedence so a committed development URL cannot redirect Prisma to a different database.
-- Private overrides live in `/home/deploy/.config/vps-project/shop.json`. Keep this file, PM2 dumps, logs and repository access private. Anyone with repository read access can read tracked credentials. Projects under the same Linux account share its access. Use separate hosts for mutually untrusted projects.
-- Browser requests use `https://shop.example.com/api/v1` for both public API URL keys and `wss://shop.example.com/ws` for sockets. Nginx forwards both to Express. This avoids a cross-origin browser request with the starter's localhost-only CORS list. The API hostname remains available to non-browser clients. Register `https://shop.example.com/api/v1/auth/google/callback` and the corresponding Facebook callback with your providers if enabled.
-- The [Next.js standalone server](https://nextjs.org/docs/app/api-reference/config/next-config-js/output) needs static assets and public files copied beside it. The command handles that and also supports ordinary Next.js server builds. The [Nginx WebSocket proxy](https://nginx.org/en/docs/http/websocket.html) forwards upgrade headers.
+| What it finds | What you do |
+|---|---|
+| A tracked `.env` | Nothing. The installer uses it and leaves its contents untouched. |
+| An existing untracked `.env` | Nothing unless a required setting is missing. The installer keeps it. |
+| No `.env` | Fill the template in Nano. Press **Ctrl+O**, **Enter**, then **Ctrl+X**. |
+| A tracked file is missing, or keys are duplicated | Stop and repair the reviewed configuration. |
 
-### 4. Verify before accepting users
+Keep all key names, including unused ones. Fill the following settings for a new backend template.
 
-Open both HTTPS URLs. Expect the website and a successful API response on the API homepage. In browser developer tools check that login calls the website's `/api/v1/` path, no request targets localhost, and the socket gets HTTP 101. Test a new account, login, a database write, password recovery and the providers you use. Check backups. Verify certificate renewal as root.
+| Purpose | Values you supply |
+|---|---|
+| Account security | Generate three different long random values in your password manager for `JWT_SECRET`, `REFRESH_TOKEN_SECRET` and `RESET_PASS_TOKEN`. |
+| Session settings | Use your project's approved values for `EXPIRES_IN`, `REFRESH_TOKEN_EXPIRES_IN`, `RESET_PASS_TOKEN_EXPIRES_IN` and `BCRYPT_SALT_ROUNDS`. |
+| Support | A monitored inbox in `EMAIL` |
+| Cloudinary, if selected | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` |
+| Brevo, if selected | `BREVO_SMTP_USER`, `BREVO_SMTP_PASS` |
+| Other enabled integrations | Their own production keys, such as the Google or Facebook sign-in credentials |
+
+For VPS photos and VPS mail, unused external service credentials can stay blank. The installer supplies the database connection, runtime mode, ports, web address, reset and callback URLs, selected providers and all five public frontend values. Leave their template keys in place. Never put secrets in frontend variables.
+
+VPS settings take priority over development values. They are stored outside the repository in `/home/deploy/.config/vps-project/shop.json` and the root deployment record in `/var/lib/vps-project/shop.json`. Keep credentials, logs and PM2 backups private. Anyone with read access to a repository can read its tracked secrets.
+
+<a id="verify"></a>
+## 8. Check the site before sharing it
+
+| Test | What success looks like |
+|---|---|
+| Open both HTTPS addresses | Your website loads and the API homepage responds successfully. |
+| Register and sign in | You receive the code in time, and the account still works after signing out and back in. |
+| Reset a password | The correct email arrives and the new password works. |
+| Upload a photo | Its URL opens in a private browser window. Check the URL again after the next rebuild. |
+| Check browser developer tools | API calls use the website's `/api/v1/` path. The WebSocket connects at `/ws` with HTTP 101. No request points to localhost. |
+| Test an enabled social login | Register the website's `/api/v1/auth/google/callback` or `/api/v1/auth/facebook/callback` URL with the provider, then complete sign-in. |
+
+VPS mode skips the starter's default development administrator. If you need an administrator, provision one through your approved account process. Existing administrator accounts are unchanged.
+
+**Root** — Test certificate renewal and check the apps.
 
 ```bash
 certbot renew --dry-run
 ```
 
-<a id="operate"></a>
-# Part 4 — Updates and recovery
+```bash
+sudo -iu deploy bash -c '. ~/.nvm/nvm.sh && pm2 list'
+```
 
-Run these commands as root, one at a time as needed. The project name is prompted each time.
+Look for `shop-backend` and `shop-frontend` with status `online`. For VPS photos, test the backup after the first upload.
 
-| Situation | Command |
+```bash
+/etc/cron.daily/vps-uploads && ls -lh /var/backups/vps-uploads
+du -sh /home/deploy/uploads/*
+df -h /home/deploy
+```
+
+Keep encrypted copies of database and photo backups off the server. Verify a restore in an isolated test environment. For VPS email, finish the [delivery test](#delivery).
+
+<a id="updates"></a>
+## 9. Update, rebuild or change providers
+
+**Root.** Pick one command. Each asks for a project name. Updates, rebuilds and provider changes create a database backup and rebuild both apps in place, so schedule a quiet period. Take a VPS snapshot and record current revisions first.
+
+| Goal | Command |
 |---|---|
-| Interrupted deployment after the project was registered | `vps-project resume` |
-| New reviewed main commit | `vps-project update` |
-| Rebuild installed revisions after an env edit or a failed update | `vps-project rebuild` |
-| PM2 status | `sudo -iu deploy bash -c '. ~/.nvm/nvm.sh && pm2 list'` |
-| MongoDB container | `docker ps -a --filter name=mongo-rs` |
-| MongoDB primary | `docker exec mongo-rs mongosh --quiet --eval 'db.hello().isWritablePrimary'` |
-| HTTPS or proxy problem | `nginx -t && certbot certificates` |
-| Resource problems | `free -h && df -h && docker stats --no-stream` |
+| Add a new website | `vps-project` |
+| Deploy reviewed code from GitHub | `vps-project update` |
+| Rebuild the code already on the server | `vps-project rebuild` |
+| Change photo storage or outgoing email | `vps-project providers` |
+| Continue an interrupted first deployment | `vps-project resume` |
+| Make a database backup immediately | `/etc/cron.daily/mongo-backup` |
 
-**Updates** run a backup first. Use a maintenance window. This is an in-place rebuild of both apps, with possible downtime. Record the old revisions and take a VPS snapshot first. Get the new revision line from Part 3. One repo gets one prompt. Split repositories get two, and Enter keeps the current revision. The updater fetches only main, checks ancestry, rejects incoming environment and Prisma schema differences, then checks out reviewed commits in detached mode. It never publishes from the VPS. If a checkout or build fails, inspect both installed revisions before rebuilding. Restore the pre-update snapshot in isolation if you need to roll back. Preserve any new database writes.
+**For code updates**, get a fresh revision line using Step 7B. The installer asks once per repository. Press Enter to keep that repository's current version. It checks that the new code follows the installed version and stops for changes to `.env` or the Prisma schema. Review these changes separately with a verified backup. Never run a database reset to clear an update error.
 
-**Environment or database changes** require separate review. Never run Prisma manually against the tracked development URL. Back up first, compare environment keys without printing values, and plan schema changes against the intended project database in staging. Avoid automatic resets and data-loss flags. For a private local correction, use the deploy account, open the relevant file in Nano and run a rebuild. Keep tracked changes in the reviewed source workflow. An edited tracked file will block automatic updates.
+**For provider changes**, complete the relevant parts of Step 5 first. Choosing a new provider changes future uploads or messages. It does not copy existing files or cancel messages already queued. Keep previous image URLs working. If you use an older backend, update it before selecting VPS services.
+
+<a id="upgrade"></a>
+### Upgrading an older installer
+
+Only use this when replacing an earlier copy installed from this guide. Inspect the old script first. As root, save it under a new name and check that the original path is free.
+
+```bash
+(
+set -e
+test ! -e /usr/local/bin/vps-project.previous
+mv -n /usr/local/bin/vps-project /usr/local/bin/vps-project.previous
+test ! -e /usr/local/bin/vps-project
+echo 'Previous version saved'
+)
+```
+
+After the success message, repeat only the long [installer box in Step 6](#install). Keep your existing renewal hook and project records.
+
+<a id="recover"></a>
+## 10. Recover a deployment
+
+**Root** — Find the matching symptom. Keep the project directory, database volumes and keys intact.
+
+| Symptom | First action |
+|---|---|
+| SSH or revision check failed before registration | Check the GitHub key, the exact repository and its reviewed main revision. Start again only when the project folder and registration are both absent. |
+| Termius disconnected during the first deployment | Reconnect and run `vps-project resume`. If a database user already exists, verify the account before retrying. |
+| The project already exists | Use `resume` for an unfinished installation or `update` for a live project. Never delete the folder to retry. |
+| The website shows 502 | Check PM2 and the app logs below. Run `ss -lnt` to check the private listeners. |
+| HTTPS failed | Run `nginx -t && certbot certificates`. Confirm both DNS records and public ports 80 and 443. |
+| Database is unavailable | Run `docker ps -a --filter name=mongo-rs`. If stopped, use `docker start mongo-rs` and repeat the Step 3 primary check. |
+| Build failed or disk is full | Run `free -h && df -h && docker stats --no-stream`. After an interrupted update, inspect both installed revisions before rebuilding. |
+| A provider change failed | Correct the selected settings and run `vps-project providers` again. |
+| Mail is missing | For local mail, check [the Postfix queue](#delivery). For Brevo, check sender verification and delivery logs. |
+
+### View logs or correct an unfinished form
+
+**Root** — Switch to the app account.
 
 ```bash
 sudo -iu deploy
 ```
 
+**Deploy** — Enter the project name and confirm the printed folder.
+
 ```bash
 read -rp 'Project name: ' APP
 cd "$HOME/projects/${APP:?}" && pwd
 ```
-
-Confirm the directory before using any of these commands. Run just the one you need. Inspect logs privately.
 
 | Task | Command |
 |---|---|
@@ -1104,188 +1061,121 @@ Confirm the directory before using any of these commands. Run just the one you n
 | Correct a mistyped database password in the private URI | `nano "$HOME/.config/vps-project/$APP.json"` |
 | Return to root | `exit` |
 
-**If something stops**
-
-- Before registration, check SSH, permissions, the two lockfiles, branch and revision. Retry `vps-project` only if no folder or registration exists. Never delete a project to clear an error.
-- After registration, correct the problem and use `vps-project resume`. The root checkpoint is `/var/lib/vps-project/shop.json`. A disconnect between creating a database account and saving the checkpoint needs manual verification. Do not recreate or drop an existing user or database.
-- A 502 means check PM2, application logs and loopback ports with `ss -lnt`. For TLS errors check DNS, ports, certificate names and existing server blocks. Keep the database and application ports closed externally. Do not expose a wildcard listener to fix a failed loopback check.
-- To restart a stopped database use `docker start mongo-rs`. Inspect `docker logs --tail 50 mongo-rs` privately. Confirm it is primary before restarting applications. Do not recreate the key, replica set or volumes.
+Keep logs private. Editing a tracked file on the VPS blocks future updates. For reviewed configuration changes, use the source workflow. Never run Prisma by hand against a development connection string. After correcting a template or password, return to root and choose the right command from Step 9.
 
 <a id="migration"></a>
-# Part 5 — Existing database migration
+## 11. Plan a migration if you already have data
 
-Changing a URI or running Prisma does not transfer records. Keep existing deployments outside this new-project installer. Take and verify a backup, rehearse a restore on an isolated replica set, pause writes and workers, then transfer the intended application's collections and indexes with compatible MongoDB tools. Exclude system users and unrelated databases. Verify counts, indexes and access, explicitly review the target URI and application secrets, then test reads and writes before switching traffic. Keep the original available for rollback and reconcile writes before switching back.
+The new-project command expects an empty database. A new database URL cannot transfer existing records.
 
-<a id="backups"></a>
+1. Take verified backups of the original database, photos and configuration. Rehearse the restore on an isolated replica set.
+2. Pause writes and background workers before the final export. Use compatible MongoDB tools to move only this app's collections and indexes. Exclude system users and unrelated databases.
+3. Restore photos under the same project directory and preserve their filenames and public URLs. Verify database counts, indexes, credentials and file access.
+4. Test login, reads, writes, email and photos before switching traffic. Keep the old service available for rollback. Reconcile any new writes before switching back.
 
-# Part 6 — AUTOMATIC MONGODB BACKUPS
+<a id="mail"></a>
+## Optional · Send email from your VPS
 
-Complete this part once per VPS before accepting production data.
+**Skip this section if you chose Brevo.** This setup sends app messages such as verification codes and password resets. Postfix queues the messages and OpenDKIM signs them so receiving servers can verify the sending domain.
 
-This configuration creates daily compressed backups of all databases.
+Use one signing domain for all apps on this VPS. Each app may use a different address on that domain. You still need a monitored inbox for support and bounced messages. Leave existing MX records in place. Any trusted process on this host can submit local mail.
 
-Backups are stored in:
+### Check feasibility before installing anything
 
-```text
-/var/backups/mongo/
-```
+1. Confirm with the provider that direct outbound TCP 25 is allowed, the VPS has a static public IPv4 address and you can change its reverse DNS. If any are unavailable, choose Brevo and keep VPS storage. Opening inbound 25 or changing the app port to 587 cannot fix blocked server-to-server delivery.
+2. Choose a domain you control, for example `example.com`. Add a DNS-only A record for `mail.example.com` pointing to that IPv4 address. Set the IP's PTR at the VPS provider to `mail.example.com`. These records must resolve to each other. Read [Google's sender requirements](https://support.google.com/mail/answer/81126?hl=en) before launch.
+3. Use this installer on a fresh mail configuration only. If Postfix, Exim, another mail service or DNS signing already exists, preserve it and have its administrator integrate the loopback sender. Keep inbound 25, 465, 587 and 8891 closed in both firewalls. Do not use a Gmail or university address as the local sender unless you administer that domain's DNS.
 
-The backup system keeps approximately seven days of completed local backups.
+### Root · Configure Postfix and OpenDKIM once as root
 
-IMPORTANT:
-
-Local backups protect against some accidental changes.
-
-They cannot protect you if the entire VPS is destroyed or becomes inaccessible.
-
-Keep encrypted copies outside your VPS as well.
-
----
-
-## STEP 1 — Create Backup Database User
-
-Open a fresh Termius connection as root.
-
-Generate another unique 40-character password using letters and numbers in your password manager.
-
-Save it as your MongoDB backup password.
-
-Run:
-
-```bash
-docker exec -it mongo-rs mongosh admin -u siteAdmin --quiet --eval 'print("Enter backup password"); db.createUser({user:"dailyBackup",pwd:passwordPrompt(),roles:["backup"]})'
-```
-
-Enter:
-
-1. Your MongoDB administrator password.
-2. Your new backup password.
-
-Run this command only once.
-
----
-
-## STEP 2 — Securely Save Backup Credentials
+Enter the signing domain without `mail.` and your VPS public IPv4 when asked. The command checks DNS and refuses existing configurations. It uses the [Postfix configuration reference](https://www.postfix.org/postconf.5.html) and [OpenDKIM configuration](https://manpages.ubuntu.com/manpages/noble/man5/opendkim.conf.5.html). Keep the session open. If installation stops partway through, inspect the reported error before continuing. Do not regenerate an existing signing key.
 
 ```bash
 (
-set -eC
-umask 077
-read -rsp "Backup password: " PASS
-echo
-[[ "$PASS" =~ ^[A-Za-z0-9]{40}$ ]] || exit 1
-printf 'password: "%s"\n' "$PASS" > /root/mongo-backup.yml
+set -eu
+read -rp 'Signing domain: ' domain
+read -rp 'VPS public IPv4: ' ip
+[[ "$domain" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$ ]] || exit 1
+python3 -c 'import ipaddress,sys; assert ipaddress.IPv4Address(sys.argv[1]).is_global' "$ip"
+host="mail.$domain"
+test ! -e /etc/postfix/main.cf && test ! -e /etc/opendkim.conf && test ! -e /etc/opendkim/keys || { echo 'Existing mail setup. Stop.'; exit 1; }
+test -z "$(ss -Hltn 'sport = :25 or sport = :8891')" || { echo 'Mail port occupied'; exit 1; }
+apt-get update
+apt-get install -y dnsutils
+dig +short A "$host" | grep -Fxq "$ip" || { echo 'A record mismatch'; exit 1; }
+dig +short -x "$ip" | grep -Fixq "$host." || { echo 'PTR mismatch'; exit 1; }
+printf '%s\n' "postfix postfix/mailname string $host" 'postfix postfix/main_mailer_type select Local only' | debconf-set-selections
+DEBIAN_FRONTEND=noninteractive apt-get install -y postfix opendkim opendkim-tools
+install -d -m 750 -o opendkim -g opendkim /etc/opendkim/keys
+sudo -u opendkim opendkim-genkey -b 2048 -D /etc/opendkim/keys -d "$domain" -s vps
+chmod 600 /etc/opendkim/keys/vps.private
+cp -p /etc/opendkim.conf /etc/opendkim.conf.factory
+cp -p /etc/postfix/main.cf /etc/postfix/main.cf.factory
+cat > /etc/opendkim.conf <<DKIM
+Syslog yes
+Mode s
+UserID opendkim
+UMask 007
+PidFile /run/opendkim/opendkim.pid
+Socket inet:8891@127.0.0.1
+Canonicalization relaxed/simple
+Domain $domain
+Selector vps
+KeyFile /etc/opendkim/keys/vps.private
+DKIM
+opendkim -n -x /etc/opendkim.conf
+postconf -e "myhostname = $host" "mydomain = $domain" 'myorigin = $mydomain' \
+ 'inet_interfaces = loopback-only' 'inet_protocols = ipv4' 'mynetworks = 127.0.0.0/8' \
+ 'mydestination = $myhostname, localhost.localdomain, localhost' \
+ 'relayhost =' 'default_transport = smtp' 'relay_transport = relay' \
+ 'smtpd_relay_restrictions = permit_mynetworks, reject_unauth_destination' \
+ 'smtpd_milters = inet:127.0.0.1:8891' 'non_smtpd_milters = $smtpd_milters' \
+ 'milter_default_action = tempfail' 'milter_protocol = 6' 'smtp_tls_security_level = encrypt'
+postfix check
+systemctl enable opendkim postfix
+systemctl restart opendkim
+systemctl restart postfix
+ss -Hltn 'sport = :25 or sport = :8891'
+echo "DKIM TXT name: vps._domainkey.$domain"
+python3 -c 'import re; print("".join(re.findall(r"\"([^\"]*)\"",open("/etc/opendkim/keys/vps.txt").read())))'
+echo "SPF for a domain with no existing SPF record: v=spf1 ip4:$ip -all"
 )
 ```
 
-Enter the same 40-character backup password from the previous step.
+Confirm that **only** `127.0.0.1:25` and `127.0.0.1:8891` are listed. Stop if either is missing or exposed. Outbound delivery requires TLS. Servers without STARTTLS will defer or fail. Only the public signing record belongs in DNS. Never display or share `vps.private`.
 
-The password is saved in a root-only configuration file.
+### Publish and verify DNS
 
----
+| Record | DNS name | Value |
+|---|---|---|
+| TXT | `vps._domainkey` | Full public DKIM value printed above, joined as one logical TXT record |
+| TXT | `@` | If SPF exists, insert the VPS `ip4:` mechanism before its final `all` mechanism and preserve other approved senders. Otherwise use the printed record after checking all legitimate senders. |
+| TXT | `_dmarc` | Preserve any existing policy. For a new domain start with `v=DMARC1; p=none`, monitor and strengthen after validating all senders. |
 
-## STEP 3 — Create Backup Directory
-
-```bash
-install -d -m 700 /var/backups/mongo
-```
-
----
-
-## STEP 4 — Create Automatic Daily Backup Script
-
-Copy the entire command box, including the final EOF.
+Use a single SPF policy and a single DMARC policy per name. Some DNS editors append the domain automatically. Wait for the records to resolve. Run as root.
 
 ```bash
-cat > /etc/cron.daily/mongo-backup <<'EOF'
-#!/bin/bash
-set -eu
-umask 077
-
-cd /var/backups/mongo
-
-file="rs0-$(date -u +%F-%H%M%S).gz"
-
-docker exec -i -u root mongo-rs mongodump --config=/dev/stdin --username=dailyBackup --authenticationDatabase=admin --archive --gzip --oplog < /root/mongo-backup.yml > "$file.partial"
-
-test -s "$file.partial"
-
-mv "$file.partial" "$file"
-
-find . -maxdepth 1 -name 'rs0-*.gz' -type f -mtime +6 -delete
-EOF
+(
+set -e
+domain=$(postconf -h mydomain)
+dig +short TXT "$domain"
+dig +short TXT "_dmarc.$domain"
+opendkim-testkey -d "$domain" -s vps -k /etc/opendkim/keys/vps.private -vvv
+postfix status
+systemctl is-active opendkim
+)
 ```
 
----
+Look for `key OK`. Confirm the SPF and DMARC values match what you published. Return to [Step 6](#install) to install the command if needed, then follow [Step 7](#deploy) and choose `vps` for outgoing mail. The installer sets `MAIL_PROVIDER=vps` and `VPS_MAIL_FROM`. Use a sender address you control on that signing domain. Every app can use its own address on this domain.
 
-## STEP 5 — Enable Backup Script
+<a id="delivery"></a>
+### Prove delivery before enabling real signups
+
+Use your own test account to request one OTP and one password reset. Verify arrival before the OTP expires, inspect the original message headers for **SPF, DKIM and DMARC pass**, and complete the reset. Check the outgoing queue and logs privately as root.
 
 ```bash
-chmod 700 /etc/cron.daily/mongo-backup
+postqueue -p
+journalctl --since '15 minutes ago' -t postfix/smtp -t postfix/smtpd -t opendkim --no-pager
 ```
 
----
-
-## STEP 6 — Run Your First Backup
-
-```bash
-/etc/cron.daily/mongo-backup
-```
-
-Wait for the backup to finish successfully.
-
----
-
-## STEP 7 — Confirm Backup Was Created
-
-```bash
-ls -lh /var/backups/mongo
-```
-
-Expected example:
-
-```text
-rs0-2026-12-22-020000.gz
-```
-
-Only completed `.gz` files count as successful backups.
-
-A `.partial` file indicates an unfinished or failed backup.
-
----
-
-## STEP 8 — Protect Your Backups
-
-Arrange encrypted daily backup copies to an independent storage location.
-
-Possible options include:
-
-- Separate backup VPS
-- Amazon S3
-- Backblaze B2
-- Cloud storage with appropriate encryption
-- Managed off-server backup service
-
-Your database backup may contain sensitive application records and database authentication information.
-
-Keep backup files private.
-
-Regularly test restoring backups on a separate, isolated MongoDB installation.
-
-Monitor backup failures and available disk space.
-
----
-
-## Manual Backup Before Important Changes
-
-Whenever you need to create an additional backup, run as root:
-
-```bash
-/etc/cron.daily/mongo-backup
-```
-
-Verify the backup:
-
-```bash
-ls -lh /var/backups/mongo
-```
+An SMTP message ID means local acceptance. Check the recipient inbox as well. A timeout often indicates blocked outbound port 25. For rejection, read the remote status and check DNS, IP reputation and sender alignment. For signing failures check OpenDKIM and port 8891. The Postfix queue can retry older OTPs after an outage. Monitor it, handle bounces, and rate-limit public mail triggers. Use `vps-project providers` to switch back to a configured Brevo account if delivery is unreliable. This does not cancel messages already queued in Postfix.
