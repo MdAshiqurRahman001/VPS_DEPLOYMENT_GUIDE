@@ -11,17 +11,18 @@ Ubuntu 24.04 | Node.js | Express.js | Prisma | MongoDB | Next.js | PM2 | Nginx |
 | Part | What you do | When |
 |---|---|---|
 | Part 1 · Steps 1–6 | Prepare the server | Once per server |
-| Part 2 · Steps 7–8 | Install the database and daily backups | Once per server |
-| Part 3 · Step 9 | Install the deployment command | Once per server |
-| Part 4 · Steps 10–13 | Put your website online | Once per website |
-| Part 5 · Steps 14–16 | Check that everything works | Once per website |
-| Part 6 | Publish a new version | Every update |
-| Part 7 | Add another website | When needed |
-| Part 8 | Fix a problem | When needed |
-| Part 9 | Restore a backup | When needed |
-| Part 10 | Extra options | Only if you want them |
+| Part 2 · Steps 7–9 | Install the database and backups | Once per server |
+| Part 3 · Steps 10–14 | Prepare your website | Once per website |
+| Part 4 · Steps 15–17 | **Clone and deploy the backend** | Once per website |
+| Part 5 · Steps 18–20 | **Clone and deploy the frontend** | Once per website |
+| Part 6 · Steps 21–24 | Put it online with HTTPS | Once per website |
+| Part 7 · Steps 25–27 | Publish a new version | Every update |
+| Part 8 | Add another website | When needed |
+| Part 9 | Fix a problem | When needed |
+| Part 10 | Restore a backup | When needed |
+| Part 11 | Extra options | Only if you want them |
 
-**New website? Follow Parts 1 to 5 in order.** Ignore the rest for now.
+**New website? Follow Parts 1 to 6 in order.** Ignore the rest for now.
 
 ---
 
@@ -50,17 +51,16 @@ Have these ready:
 
 # How to Follow This Guide
 
-1. Copy **one whole box** at a time. Use the copy button if you see one.
-2. Paste it into Termius and press **Enter**.
-3. Wait. Some boxes take a few minutes.
-4. Look at the last line. **If it starts with `OK`, go to the next step.**
-5. **No `OK`? Stop.** Do not continue. Read the message, then open [Part 8](#part-8--fix-a-problem).
+1. Copy **one box** at a time, paste it into Termius and press **Enter**.
+2. **Wait until your prompt comes back** before you paste the next box. Some boxes take a few minutes.
+3. Do the **Check** below the box. Continue only if it matches.
+4. **Something different?** Stop, read the message and open [Part 9](#part-9--fix-a-problem).
 
 Good to know:
 
-- You are always the `root` user. Your prompt looks like `root@server:~#`.
+- The start of your prompt shows who you are: `root@` manages the server, `deploy@` runs your apps. Each step says which one you need.
+- `sudo -iu deploy` switches from root to deploy. `exit` goes back to root.
 - Passwords stay invisible while you type. That is normal.
-- If you lose the connection, reconnect and paste the same box again. The setup boxes are safe to repeat.
 - If the prompt shows only `>`, the paste was cut off. Press **Ctrl + C** and paste the whole box again.
 
 ---
@@ -106,8 +106,11 @@ This takes a few minutes, then restarts the server.
 set -e
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 cloud-init status --wait >/dev/null 2>&1 || true
-for try in {1..10}; do apt-get update && break; sleep 10; done
-apt-get -y -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade
+for try in {1..30}; do
+  apt-get update && apt-get -y -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade && break
+  [ "$try" != 30 ] || { echo 'STOP: the update failed'; exit 1; }
+  echo 'Ubuntu is busy. Trying again in 20 seconds...'; sleep 20
+done
 echo 'OK — updated. The server restarts now'
 reboot
 )
@@ -119,24 +122,26 @@ Termius disconnects. **Wait one minute, then connect again.**
 
 ## STEP 3 — Install the Programs
 
+**1. Install everything the server needs:**
+
 ```bash
-(
-set -e
-export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
-for try in {1..10}; do apt-get update && break; sleep 10; done
-apt-get -y -o DPkg::Lock::Timeout=600 install python3 ca-certificates git openssh-client curl nano sudo build-essential iproute2 nginx cron certbot ufw docker.io openssl
-systemctl enable --now nginx cron docker certbot.timer
-[ "$(docker version --format '{{.Server.Version}}' | cut -d. -f1)" -ge 28 ] || { echo 'STOP: Docker is older than version 28'; exit 1; }
-if [ -z "$(swapon --show)" ]; then
-  fallocate -l 2G /swapfile
-  chmod 600 /swapfile
-  mkswap /swapfile
-  swapon /swapfile
-  grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
-fi
-echo 'OK — programs installed'
-)
+apt-get -o DPkg::Lock::Timeout=600 install -y git curl nano build-essential nginx cron certbot python3-certbot-nginx ufw docker.io openssl
 ```
+
+**2. Start the services:**
+
+```bash
+systemctl enable --now nginx cron docker
+```
+
+**3. Add spare memory.** This stops builds from failing on small servers.
+
+```bash
+[ -e /swapfile ] || (fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab)
+swapon -a; free -h
+```
+
+**Check:** the `Swap` line shows `2.0Gi`.
 
 ---
 
@@ -147,137 +152,167 @@ echo 'OK — programs installed'
 **In Termius:**
 
 ```bash
-(
-set -e
-mkdir -p /run/sshd
-ports=$(sshd -T | awk '/^port / {print $2}')
-for port in $ports ${SSH_CONNECTION##* } 80 443; do ufw allow "$port/tcp"; done
-ufw --force enable
-ufw status
-echo 'OK — firewall is on'
-)
+mkdir -p /run/sshd; for port in $(sshd -T | awk '/^port / {print $2}'); do ufw allow "$port/tcp"; done
 ```
 
-**Check:** keep this window open and connect to the server in a **second** Termius tab. If that works, continue. If it does not, type `ufw disable` in the first window.
+```bash
+ufw allow 80/tcp && ufw allow 443/tcp
+```
+
+```bash
+ufw --force enable
+```
+
+**Check:** keep this window open and connect in a **second** Termius tab. If that works, continue. If it does not, type `ufw disable` in the first window.
 
 ---
 
-## STEP 5 — Install Node.js
+## STEP 5 — Create the App User and Install Node.js
 
-This creates a separate user called `deploy` that runs your websites. You never need to log in as that user.
+Your apps run as a separate user called `deploy`. That is safer than running them as `root`.
+
+**1. Create the user:**
 
 ```bash
-(
-set -e
-id deploy >/dev/null 2>&1 || adduser --disabled-password --gecos "" deploy
-cd /home/deploy
-sudo -Hu deploy bash -c '
-set -e
-[ -s ~/.nvm/nvm.sh ] || git clone --depth 1 --branch v0.42.0 https://github.com/nvm-sh/nvm.git ~/.nvm
+id deploy || adduser --disabled-password --gecos "" deploy
+```
+
+**2. Switch to that user:**
+
+```bash
+sudo -iu deploy
+```
+
+Your prompt now starts with `deploy@`.
+
+**3. Install Node.js 22:**
+
+```bash
+[ -d ~/.nvm ] || git clone --depth 1 --branch v0.42.0 https://github.com/nvm-sh/nvm.git ~/.nvm
+grep -q nvm.sh ~/.bashrc || echo '. ~/.nvm/nvm.sh' >> ~/.bashrc
 . ~/.nvm/nvm.sh
-nvm install 22
-nvm alias default 22
-npm install -g pm2@6
-install -d -m 700 ~/.ssh ~/projects
-'
-echo '@reboot deploy /bin/bash -c "source /home/deploy/.nvm/nvm.sh && pm2 resurrect"' > /etc/cron.d/deploy-pm2
-echo 'OK — Node.js is ready'
-)
+```
+
+```bash
+nvm install 22 && nvm alias default 22
+```
+
+**4. Install PM2,** which keeps your apps running:
+
+```bash
+npm install -g pm2@6 && mkdir -p ~/projects ~/settings ~/uploads
+```
+
+**Check:** this prints a number starting with `v22` and one starting with `6`.
+
+```bash
+node --version && pm2 --version
 ```
 
 ---
 
 ## STEP 6 — Connect the Server to GitHub
 
-**1. Create a key.** The server asks for a passphrase **twice**. Invent one and save it in your password manager. You will type it each time you publish.
+You are still `deploy`.
+
+**1. Create a key.** Invent a passphrase, type it twice and save it in your password manager. You need it each time you download code. If it asks to **overwrite**, answer `n`.
 
 ```bash
-(
-set -e
-cd /home/deploy
-key=/home/deploy/.ssh/id_ed25519
-[ -f "$key" ] || sudo -Hu deploy ssh-keygen -t ed25519 -f "$key" -C production-vps
-echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' | sudo -Hu deploy tee /home/deploy/.ssh/known_hosts >/dev/null
-echo
-echo 'Copy the next line:'
-cat "$key.pub"
-echo 'OK — key created'
-)
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -C my-vps
 ```
 
-**2. Give the key to GitHub.** Copy the whole line that starts with `ssh-ed25519`.
-
-1. Open [github.com/settings/keys](https://github.com/settings/keys) in your browser.
-2. Click **New SSH key**.
-3. Enter the title `My VPS`, paste the line and click **Add SSH key**.
-
-**3. Test it.** Type your passphrase when asked.
+**2. Show the key:**
 
 ```bash
-(
-cd /home/deploy
-if sudo -Hu deploy ssh -T git@github.com 2>&1 | tee /dev/stderr | grep -q 'successfully authenticated'; then
-  echo 'OK — GitHub accepts this server'
-else
-  echo 'STOP: GitHub did not accept the key. Repeat part 2 of this step'
-fi
-)
+cat ~/.ssh/id_ed25519.pub
+```
+
+**3. Give it to GitHub.** Copy the whole line that starts with `ssh-ed25519`. Open [github.com/settings/keys](https://github.com/settings/keys), click **New SSH key**, paste the line and save.
+
+**4. Tell the server how to recognise the real GitHub:**
+
+```bash
+echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > ~/.ssh/known_hosts
+```
+
+**5. Test it.** Type your passphrase when asked.
+
+```bash
+ssh -T git@github.com
+```
+
+**Check:** it says **successfully authenticated**. The words "does not provide shell access" are normal.
+
+**6. Go back to root:**
+
+```bash
+exit
 ```
 
 ---
 
 # PART 2 — INSTALL THE DATABASE
 
+Do this part as `root`, once per server.
+
 ---
 
-## STEP 7 — Install MongoDB
+## STEP 7 — Start MongoDB
 
-One box does everything. It creates the database passwords for you and stores them on the server, where only root can read them. You never type them.
+**1. Download MongoDB:**
+
+```bash
+docker pull mongo:8.0
+```
+
+**2. Create its storage and private key:**
+
+```bash
+docker run --rm -v mongo-data:/data/db -v mongo-config:/data/configdb --entrypoint bash mongo:8.0 -c '[ -e /data/configdb/rs.key ] || openssl rand -base64 512 > /data/configdb/rs.key; chmod 400 /data/configdb/rs.key; chown mongodb:mongodb /data/db /data/configdb /data/configdb/rs.key'
+```
+
+**3. Start it:**
+
+```bash
+docker run -d --restart unless-stopped --name mongo-rs -p 127.0.0.1:27017:27017 --user mongodb -e HOME=/tmp -v mongo-data:/data/db -v mongo-config:/data/configdb --entrypoint mongod mongo:8.0 --bind_ip_all --replSet rs0 --auth --keyFile /data/configdb/rs.key
+```
+
+**4. Wait 15 seconds,** then turn on the replica set. The app needs it.
+
+```bash
+docker exec mongo-rs mongosh --quiet --eval 'rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]})'
+```
+
+**5. Wait 15 seconds again,** then check:
+
+```bash
+docker exec mongo-rs mongosh --quiet --eval 'db.hello().isWritablePrimary'
+```
+
+**Check:** it says `true`. If it says `false`, wait and run the last box again.
+
+---
+
+## STEP 8 — Create the Database Passwords
+
+The server invents the passwords and saves them where only root can read them. You never type them.
+
+**1. Create the passwords:**
+
+```bash
+for name in admin backup; do [ -s /root/mongo-$name.yml ] || (umask 077; echo "password: \"$(openssl rand -hex 20)\"" > /root/mongo-$name.yml); done
+```
+
+**2. Create the database users:**
 
 ```bash
 (
-set -euo pipefail
-umask 077
-docker pull mongo:8.0
-docker network inspect mongo-private >/dev/null 2>&1 || docker network create mongo-private
-if ! docker container inspect mongo-rs >/dev/null 2>&1; then
-  docker volume create mongo-data
-  docker volume create mongo-config
-  docker run --rm -v mongo-data:/data/db -v mongo-config:/data/configdb --entrypoint bash mongo:8.0 -ec '
-    if [ ! -e /data/configdb/rs.key ]; then
-      [ ! -e /data/db/WiredTiger ] || { echo "STOP: found an older database without its key"; exit 1; }
-      openssl rand -base64 512 > /data/configdb/rs.key
-    fi
-    chmod 400 /data/configdb/rs.key
-    chown mongodb:mongodb /data/db /data/configdb /data/configdb/rs.key'
-  docker run -d --restart unless-stopped --name mongo-rs --network mongo-private -p 127.0.0.1:27017:27017 --user mongodb -e HOME=/tmp -v mongo-data:/data/db -v mongo-config:/data/configdb --entrypoint mongod mongo:8.0 --bind_ip_all --replSet rs0 --auth --keyFile /data/configdb/rs.key
-fi
-docker start mongo-rs >/dev/null
-[ "$(docker port mongo-rs 27017)" = 127.0.0.1:27017 ] || { echo 'STOP: the database port is not private'; exit 1; }
-for name in admin backup; do
-  file=/root/mongo-$name.yml
-  [ -s "$file" ] || printf 'password: "%s"\n' "$(openssl rand -hex 20)" > "$file"
-done
 export ADMIN_PW=$(cut -d'"' -f2 /root/mongo-admin.yml) BACKUP_PW=$(cut -d'"' -f2 /root/mongo-backup.yml)
-echo 'Waiting for MongoDB...'
-for try in {1..45}; do
-  docker exec mongo-rs mongosh --quiet --eval 'db.runCommand({ping:1}).ok' 2>/dev/null | grep -qx 1 && break
-  sleep 2
-done
 docker exec -e ADMIN_PW -e BACKUP_PW mongo-rs mongosh admin --quiet --norc --eval '
-if (!db.hello().setName) rs.initiate({_id:"rs0",members:[{_id:0,host:"localhost:27017"}]});
-for (let i=0; i<60 && !db.hello().isWritablePrimary; i++) sleep(1000);
-let known=false;
-try { db.auth("siteAdmin",process.env.ADMIN_PW); known=true; } catch (e) {}
-if (!known) {
-  db.createUser({user:"siteAdmin",pwd:process.env.ADMIN_PW,roles:["root"]});
-  db.auth("siteAdmin",process.env.ADMIN_PW);
-}
-if (!db.getUser("dailyBackup")) db.createUser({user:"dailyBackup",pwd:process.env.BACKUP_PW,roles:["backup"]});
-if (!db.hello().isWritablePrimary) throw Error("MongoDB is not ready");
-print("Database ready");
-'
-echo 'OK — MongoDB is running'
+db.createUser({user:"siteAdmin",pwd:process.env.ADMIN_PW,roles:["root"]});
+db.auth("siteAdmin",process.env.ADMIN_PW);
+db.createUser({user:"dailyBackup",pwd:process.env.BACKUP_PW,roles:["backup"]});
+print("OK — database users created");'
 )
 ```
 
@@ -285,7 +320,7 @@ echo 'OK — MongoDB is running'
 
 ---
 
-## STEP 8 — Turn On Daily Backups
+## STEP 9 — Turn On Daily Backups
 
 The server saves a copy of the database and uploaded files every day and keeps each copy for about a week.
 
@@ -327,516 +362,7 @@ These copies are on the same server. If the server is lost, they are lost too. *
 
 ---
 
-# PART 3 — INSTALL THE DEPLOYMENT COMMAND
-
----
-
-## STEP 9 — Install vps-project
-
-This installs a command named `vps-project`. It downloads, builds and starts your website for you.
-
-The box is long. Copy **all of it**, from the first `(` to the last `)`. Nothing is deployed yet.
-
-```bash
-(
-set -eu
-install -d -m 755 /var/www/html /etc/letsencrypt/renewal-hooks/deploy
-printf '%s\n' '#!/bin/sh' 'nginx -t && systemctl reload nginx' > /etc/letsencrypt/renewal-hooks/deploy/vps-nginx
-chmod 755 /etc/letsencrypt/renewal-hooks/deploy/vps-nginx
-temp=$(mktemp -d)
-trap 'rm -rf "$temp"' EXIT
-cat > "$temp/project" <<'VPS_PY'
-#!/usr/bin/python3 -I
-import fcntl, getpass, json, os, re, secrets, shutil, socket, subprocess as sp, sys, tempfile, time
-from pathlib import Path
-
-HOME = Path('/home/deploy')
-PROJECTS = HOME / 'projects'
-STATE = Path('/var/lib/vps-project')
-KEYS = {'backend': ['DATABASE_URL', 'NODE_ENV', 'PORT', 'BCRYPT_SALT_ROUNDS', 'JWT_SECRET', 'EXPIRES_IN', 'REFRESH_TOKEN_SECRET', 'REFRESH_TOKEN_EXPIRES_IN', 'RESET_PASS_TOKEN', 'RESET_PASS_TOKEN_EXPIRES_IN', 'RESET_PASS_LINK', 'EMAIL', 'APP_PASS', 'BREVO_SMTP_USER', 'BREVO_SMTP_PASS', 'DO_SPACE_ENDPOINT', 'DO_SPACE_ORIGIN_ENDPOINT', 'DO_SPACE_ACCESS_KEY', 'DO_SPACE_SECRET_KEY', 'DO_SPACE_BUCKET', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET', 'ENVIRONMENT_VARIABLE', 'FRONTEND_BASE_URL', 'STRIPE_PUBLISHABLE_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_MODE', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_CLIENT_ID', 'GOOGLE_CALLBACK_URL', 'FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET', 'FACEBOOK_CALLBACK_URL', 'GOOGLE_MAPS_API_KEY', 'AI_API_KEY'], 'frontend': ['NEXT_PUBLIC_ENV', 'NEXT_PUBLIC_PORT', 'NEXT_PUBLIC_BASE_URL', 'NEXT_PUBLIC_DEV_BASE_URL', 'NEXT_PUBLIC_WS_URL']}
-
-def check(ok, message):
-    if not ok:
-        raise SystemExit('STOP — ' + message)
-
-def ask(label, pattern):
-    answer = input(label + ': ').strip()
-    check(re.fullmatch(pattern, answer), 'Invalid ' + label)
-    return answer
-
-def run(*args, **kw):
-    return sp.run(args, check=True, **kw)
-
-def output(*args, **kw):
-    return run(*args, stdout=sp.PIPE, text=True, **kw).stdout.strip()
-
-def git(path, *args):
-    return output('git', '-C', path, *args)
-
-def clone(path, label):
-    spec = ask(label + ' (owner/repo@commit)', r'[\w-]+/[A-Za-z0-9_-][A-Za-z0-9_.-]*@[0-9a-f]{40}')
-    repo, sha = spec.split('@')
-    url = 'git@github.com:' + repo + '.git'
-    run('git', 'clone', '--no-checkout', '--single-branch', '--branch', 'main', '--', url, path)
-    check(git(path, 'remote', 'get-url', 'origin') == url and
-          git(path, 'rev-parse', 'refs/remotes/origin/main') == sha and
-          git(path, 'rev-parse', 'HEAD') == sha, 'Origin or reviewed main commit differs. Review on your computer.')
-    run('git', '-C', path, 'checkout', '--detach', sha)
-
-def validate(path, role):
-    check(path.is_dir() and not path.is_symlink(), 'Missing or linked ' + role)
-    for name in ['package.json', 'package-lock.json']:
-        p = path / name
-        check(p.is_file() and not p.is_symlink(), 'Missing or linked ' + str(p))
-    pkg = json.loads((path/'package.json').read_text())
-    check(pkg.get('scripts', {}).get('build'), 'Missing build script in ' + role)
-    if role == 'backend':
-        check((path/'prisma/schema.prisma').is_file() and pkg['scripts'].get('start'),
-              'Expected a Prisma backend with npm start')
-        seed = path/'src/shared/prisma.ts'
-        if seed.exists() and 'initiateSuperAdmin(' in seed.read_text():
-            check('if (!config.vpsMode) initiateSuperAdmin();' in seed.read_text(),
-                  'Publish the reviewed VPS mode fix before deploying this starter.')
-    else:
-        check('next' in pkg.get('dependencies', {}), 'Expected Next.js frontend')
-
-def prepare(base):
-    check(not os.path.lexists(base), 'Existing directory. Use resume for an interrupted install.')
-    stage = Path(tempfile.mkdtemp(prefix='.vps-', dir=PROJECTS))
-    try:
-        first = stage/'first'
-        clone(first, 'Full project or backend')
-        if any(os.path.lexists(first/k) for k in KEYS):
-            print('One repository')
-            tree = first
-        else:
-            print('Separate repositories')
-            validate(first, 'backend')
-            tree = stage/'split'
-            tree.mkdir()
-            first.rename(tree/'backend')
-            clone(tree/'frontend', 'Frontend')
-        for role in KEYS:
-            validate(tree/role, role)
-        check(not os.path.lexists(base), 'Destination occupied')
-        tree.rename(base)
-    finally:
-        shutil.rmtree(stage)
-
-def environment(path, role):
-    env = path/'.env'
-    tracked = git(path, 'ls-files', '--', '.env') == '.env'
-    check(not env.is_symlink(), 'Linked .env')
-    if tracked:
-        check(env.is_file(), 'Tracked .env missing. Recover the reviewed file first.')
-        print(role, 'uses tracked .env')
-    elif not env.exists():
-        with env.open('x') as f:
-            for key in KEYS[role]:
-                print(key + '=', file=f)
-        print(role, 'has no tracked .env. Fill the template and save.')
-        run('nano', env)
-    else:
-        print(role, 'keeps existing untracked .env')
-    check(env.is_file(), 'Invalid .env')
-    env.chmod(0o600)
-    names = re.findall(r'^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=', env.read_text(), re.M)
-    check(set(KEYS[role]) <= set(names) and len(names) == len(set(names)),
-          role + ' .env has missing or duplicate keys. Compare with the template.')
-    if role == 'frontend':
-        for suffix in ['.local', '.production', '.production.local']:
-            check(not os.path.lexists(path/('.env'+suffix)), 'Review extra Next.js environment files first.')
-
-def configure(c, private):
-    app, web = c['app'], 'https://' + c['web']
-    db = 'app_' + app
-    password = secrets.token_hex(20)
-    url = f'mongodb://user_{app}:{password}@127.0.0.1:27017/{db}?authSource={db}&replicaSet=rs0&directConnection=true'
-    api = web + '/api/v1'
-    settings = dict(backend=dict(DATABASE_URL=url, NODE_ENV='production', VPS_MODE='true',
-        PORT=str(c['bp']), FRONTEND_BASE_URL=web, RESET_PASS_LINK=web+'/auth/reset-password',
-        GOOGLE_CALLBACK_URL=api+'/auth/google/callback', FACEBOOK_CALLBACK_URL=api+'/auth/facebook/callback'),
-        frontend=dict(NEXT_PUBLIC_ENV='production', NEXT_PUBLIC_PORT=str(c['bp']),
-        NEXT_PUBLIC_BASE_URL=api, NEXT_PUBLIC_DEV_BASE_URL=api, NEXT_PUBLIC_WS_URL='wss://'+c['web']+'/ws'))
-    with private.open('x') as f:
-        json.dump(settings, f)
-
-def probe(url):
-    for _ in range(20):
-        r = sp.run(['curl','-s','--max-time','5','-o','/dev/null','-w','%{http_code}',url],
-                   stdout=sp.PIPE, text=True)
-        if not r.returncode and r.stdout in ('200','301','302','307','308'):
-            print(url, r.stdout)
-            return
-        time.sleep(2)
-    raise SystemExit('STOP — HTTP check failed for '+url)
-
-def update(base):
-    repos = [base] if (base/'.git').is_dir() else [base/k for k in KEYS]
-    changes = []
-    for repo in repos:
-        url = git(repo,'remote','get-url','origin')
-        check(re.fullmatch(r'git@github\.com:[\w-]+/[\w.-]+\.git', url), 'Unexpected remote')
-        check(not git(repo,'status','--porcelain','--untracked-files=no'), 'Tracked edits require review')
-        old = git(repo,'rev-parse','HEAD')
-        print(repo.name, url, old)
-        spec = input('Reviewed owner/repo@commit, or Enter to keep this revision: ').strip()
-        if not spec:
-            continue
-        name, sep, sha = spec.partition('@')
-        check(url == 'git@github.com:'+name+'.git' and re.fullmatch('[0-9a-f]{40}',sha), 'Unexpected repository or commit')
-        run('git','-C',repo,'fetch','--no-tags','origin','refs/heads/main')
-        check(git(repo,'rev-parse','FETCH_HEAD') == sha, 'Remote main differs from reviewed commit')
-        run('git','-C',repo,'merge-base','--is-ancestor',old,sha)
-        paths = git(repo,'diff','--no-renames','--name-only',old,sha).splitlines()
-        special = [p for p in paths if p.endswith('schema.prisma') or
-                   (Path(p).name.startswith('.env') and not p.endswith('.example'))]
-        if special:
-            print('This update changes settings or the database structure:', *special, sep='\n  ')
-            check(input('Type yes if you made these changes: ').strip() == 'yes', 'Update cancelled. Nothing changed.')
-        check(not any(os.path.lexists(repo/p) for p in git(repo,'diff','--diff-filter=A','--no-renames','--name-only',old,sha).splitlines()),
-              'Local file in the way. Inspect before updating.')
-        changes.append((repo,sha))
-    for repo,sha in changes:
-        run('git','-C',repo,'checkout','--no-overwrite-ignore','--detach',sha)
-
-
-def worker(c, action):
-    check(getpass.getuser() == 'deploy' and os.getuid() != 0, 'Wrong application user')
-    app = c['app']
-    base = PROJECTS/app
-    private = HOME/'.config/vps-project'/(app+'.json')
-    if action == 'status':
-        run('pm2','list')
-        return
-    if action == 'logs':
-        for role in KEYS:
-            run('pm2','logs',app+'-'+role,'--lines','40','--nostream')
-        return
-    if action == 'configure':
-        private.parent.mkdir(parents=True, exist_ok=True)
-        if not private.exists():
-            configure(c, private)
-        return
-    if action == 'prepare':
-        check(not os.path.lexists(private), 'Private settings already exist')
-        run('pm2','ping')
-        names = [p['name'] for p in json.loads(output('pm2','jlist'))]
-        check(not any(app+'-'+k in names for k in KEYS), 'PM2 name already in use')
-        prepare(base)
-        return
-    if action == 'update':
-        update(base)
-    for role in KEYS:
-        validate(base/role, role)
-        environment(base/role, role)
-    if action == 'env':
-        return
-    check(private.is_file(), 'Private settings missing: '+str(private))
-    settings = json.loads(private.read_text())
-    back, front = base/'backend', base/'frontend'
-    be = dict(os.environ, **settings['backend'])
-    folder = HOME/'uploads'/app
-    check(folder.resolve()==folder, 'Linked upload directory')
-    be['VPS_FILES_DIR'] = str(folder/'private')
-    if 'uploads' in c:
-        be.update(UPLOAD_PROVIDER=c['uploads'], MAIL_PROVIDER=c['mail'])
-        if c['uploads']=='vps':
-            check('VPS_UPLOAD_DIR' in (back/'src/config/index.ts').read_text(), 'Install the VPS upload changes first')
-            folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if folder.is_dir():
-            be.update(VPS_UPLOAD_DIR=str(folder), VPS_UPLOAD_ORIGIN='https://'+c['api'])
-        if c['mail']=='vps':
-            check('VPS_MAIL_FROM' in (back/'src/config/index.ts').read_text(), 'Install the VPS email changes first')
-            be.update(VPS_MAIL_FROM=c['sender'])
-    fe = dict(os.environ, **settings['frontend'])
-    fe.update(PORT=str(c['fp']), HOSTNAME='127.0.0.1', NODE_ENV='production')
-    run('node','-e', """
-const env = require('node:util').parseEnv(require('fs').readFileSync('.env','utf8'));
-const required = [];
-if (process.env.UPLOAD_PROVIDER === 'cloudinary') required.push('CLOUDINARY_CLOUD_NAME','CLOUDINARY_API_KEY','CLOUDINARY_API_SECRET');
-if (process.env.MAIL_PROVIDER === 'brevo') required.push('BREVO_SMTP_USER','BREVO_SMTP_PASS');
-for (const key of required) {
-  if (!env[key]?.trim()) { console.error('Missing ' + key); process.exitCode = 1; }
-}
-for (const key of ['JWT_SECRET','REFRESH_TOKEN_SECRET','RESET_PASS_TOKEN','BCRYPT_SALT_ROUNDS','EXPIRES_IN','REFRESH_TOKEN_EXPIRES_IN','RESET_PASS_TOKEN_EXPIRES_IN']) {
-  if (!env[key]?.trim()) { console.error('Missing ' + key); process.exitCode = 1; }
-}
-""", cwd=back, env=be)
-    for path, env in [(back,be),(front,fe)]:
-        run('npm','ci','--include=dev',cwd=path,env=env)
-        if path == back:
-            run('./node_modules/.bin/prisma','generate',cwd=back,env=be)
-            if action in ('build','update'):
-                run('./node_modules/.bin/prisma','db','push',cwd=back,env=be,stdin=sp.DEVNULL)
-        run('npm','run','build',cwd=path,env=env)
-    standalone = front/'.next/standalone'
-    if (standalone/'server.js').is_file():
-        for folder in ['public','.next/static']:
-            if (front/folder).is_dir():
-                shutil.copytree(front/folder, standalone/folder, dirs_exist_ok=True)
-        start = ['.next/standalone/server.js']
-    else:
-        check((front/'.next/BUILD_ID').is_file(), 'Missing Next.js server build')
-        start = ['./node_modules/next/dist/bin/next','--','start','-H','127.0.0.1','-p',str(c['fp'])]
-    for role, path, env, cmd, port in [('backend',back,be,['npm','--','start'],c['bp']),
-                                      ('frontend',front,fe,start,c['fp'])]:
-        name = app+'-'+role
-        if sp.run(['pm2','describe',name],stdout=sp.DEVNULL,stderr=sp.DEVNULL).returncode:
-            run('pm2','start','--name',name,*cmd,cwd=path,env=env)
-        else:
-            run('pm2','restart',name,'--update-env',cwd=path,env=env)
-        probe(f'http://127.0.0.1:{port}/')
-        listeners = output('ss','-Hltn',f'sport = :{port}').splitlines()
-        check(listeners and all(line.split()[3] == f'127.0.0.1:{port}' for line in listeners),
-              'Bind both apps to IPv4 loopback before publishing.')
-    run('pm2','save')
-
-def free_port(first, used):
-    for port in range(first, first+1000):
-        if port not in used and not output('ss','-Hlt',f'sport = :{port}'):
-            return port
-    raise SystemExit('No free ports')
-
-def proxy(location, port):
-    return f"""
-    location {location} {{
-        proxy_pass http://127.0.0.1:{port};
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_read_timeout 3600s;
-    }}
-"""
-
-def nginx(c, live, private_files=True):
-    api, web, bp = c['api'], c['web'], c['bp']
-    cert = '/etc/letsencrypt/live/vps-'+c['app']
-    default = 'return 301 https://$host$request_uri;' if live else 'return 404;'
-    conf = f"""server {{
-    listen 80;
-    server_name {api} {web};
-    location ^~ /.well-known/acme-challenge/ {{ root /var/www/html; }}
-    location / {{ {default} }}
-}}
-"""
-    if live:
-        for site, routes in [(api,proxy('/',bp)),(web,proxy('/api/v1/',bp)+proxy('= /ws',bp)+proxy('/',c['fp']))]:
-            if private_files:
-                upload = proxy('= /api/v1/users/upload-file',bp)
-                routes += upload.replace('        proxy_pass', '''        client_max_body_size 501m;
-        proxy_request_buffering off;
-        proxy_send_timeout 3600s;
-        proxy_pass''')
-            conf += f"""server {{
-    listen 443 ssl;
-    server_name {site};
-    ssl_certificate {cert}/fullchain.pem;
-    ssl_certificate_key {cert}/privkey.pem;
-    client_max_body_size 20m;
-    access_log off;
-    {routes}
-}}
-"""
-    return conf
-
-def upgrade_upload_route(c):
-    file = Path('/etc/nginx/conf.d/vps-'+c['app']+'.conf')
-    previous = file.read_text()
-    if previous == nginx(c, True):
-        return
-    if previous != nginx(c, True, private_files=False):
-        print('Custom Nginx configuration preserved. Check the upload location in both HTTPS server blocks.')
-        return
-    temp = file.with_suffix('.pending')
-    temp.write_text(nginx(c, True))
-    temp.replace(file)
-    try:
-        run('nginx','-t')
-        run('systemctl','reload','nginx')
-    except sp.CalledProcessError:
-        file.write_text(previous)
-        raise
-
-def publish(c):
-    file = Path('/etc/nginx/conf.d/vps-'+c['app']+'.conf')
-    pending, ready = nginx(c,False), nginx(c,True)
-    def reload():
-        run('nginx','-t')
-        run('systemctl','reload','nginx')
-    if not file.exists():
-        with file.open('x') as f:
-            f.write(pending)
-    check(file.read_text() in (pending,ready), 'Nginx file was changed. Inspect before resuming.')
-    reload()
-    run('certbot','certonly','--webroot','-w','/var/www/html','--keep-until-expiring',
-        '--cert-name','vps-'+c['app'],'-d',c['api'],'-d',c['web'])
-    if file.read_text() == pending:
-        temp = file.with_suffix('.pending')
-        temp.write_text(ready)
-        temp.replace(file)
-        try:
-            reload()
-        except sp.CalledProcessError:
-            file.write_text(pending)
-            reload()
-            raise
-    for site in [c['api'],c['web']]:
-        probe('https://'+site+'/')
-
-def as_deploy(c, action):
-    run('sudo','-Hu','deploy','bash','-c',
-        '. "$HOME/.nvm/nvm.sh" && nvm use 22 >/dev/null && exec /usr/bin/python3 -I "$@"',
-        'vps',str(Path(__file__).resolve()),'worker',json.dumps(c),action,cwd=HOME)
-
-def main():
-    os.umask(0o077)
-    if sys.argv[1:2] == ['worker']:
-        worker(json.loads(sys.argv[2]), sys.argv[3])
-        return
-    check(os.getuid()==0, 'Run as root')
-    STATE.mkdir(exist_ok=True)
-    with (STATE/'lock').open('a') as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError:
-            sys.exit('Another deployment is running. Wait for it to finish.')
-        deploy_project()
-
-def mongo(script, **values):
-    file = Path('/root/mongo-admin.yml')
-    check(file.is_file(), 'Set up MongoDB first. /root/mongo-admin.yml is missing.')
-    values['ADMIN_PW'] = re.search('"(.+)"', file.read_text())[1]
-    flags = [x for key in values for x in ('-e', key)]
-    run('docker','exec',*flags,'mongo-rs','mongosh','--quiet','--norc','--eval',
-        "db.getSiblingDB('admin').auth('siteAdmin',process.env.ADMIN_PW);"+script,
-        env=dict(os.environ, **values))
-
-def providers(c):
-    c['uploads'] = ask('Photo storage (vps/cloudinary)', 'vps|cloudinary')
-    c['mail'] = ask('Outgoing mail (vps/brevo)', 'vps|brevo')
-    if c['mail']=='vps':
-        run('systemctl','is-active','--quiet','opendkim')
-        domain = output('postconf','-h','mydomain')
-        check(output('postconf','-h','inet_interfaces')=='loopback-only', 'Review Postfix listener')
-        check(output('postconf','-h','smtpd_milters')=='inet:127.0.0.1:8891', 'Review DKIM signing')
-        with socket.create_connection(('127.0.0.1',25),timeout=5) as smtp:
-            check(smtp.recv(512).startswith(b'220'), 'Postfix SMTP unavailable')
-            smtp.sendall(b'QUIT\r\n')
-        c['sender'] = ask('Verified sender address at '+domain,r'[a-z0-9][a-z0-9._+-]*@'+re.escape(domain))
-    else:
-        c.pop('sender',None)
-
-def deploy_project():
-    mode = sys.argv[1:] or ['new']
-    check(mode[0] in ('new','resume','update','rebuild','providers','admin','status','logs') and len(mode)==1,
-          'Use resume, update, rebuild, providers, admin, status or logs')
-    app = ask('Project name',r'[a-z0-9][a-z0-9_-]{0,31}')
-    file = STATE/(app+'.json')
-    def save(step):
-        c['step'] = step
-        temp = file.with_suffix('.tmp')
-        temp.write_text(json.dumps(c))
-        temp.replace(file)
-    if mode == ['new']:
-        check(not file.exists(), 'This project already exists. Use vps-project resume or vps-project update.')
-        check(Path('/root/mongo-admin.yml').is_file(), 'Set up MongoDB first.')
-        host = r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}'
-        web, api = ask('Website hostname',host), ask('API hostname',host)
-        check(web!=api, 'Use distinct hostnames')
-        used = set()
-        configs = output('nginx','-T')
-        for site in (web,api):
-            socket.gethostbyname(site)
-            check(not re.search(r'(?m)^\s*server_name\s+[^;]*?(?<!\S)'+re.escape(site)+r'(?=[;\s])',configs),
-                  'Hostname already configured')
-        for old in STATE.glob('*.json'):
-            row = json.loads(old.read_text())
-            check(not {row['api'],row['web']} & {api,web}, 'Hostname reserved')
-            used.update([row['bp'],row['fp']])
-        check(not Path('/etc/nginx/conf.d/vps-'+app+'.conf').exists(), 'Nginx file exists')
-        check(not Path('/etc/letsencrypt/live/vps-'+app).exists(), 'Certificate name exists')
-        c = dict(app=app,web=web,api=api,bp=free_port(5000,used),fp=free_port(3000,used))
-        providers(c)
-        as_deploy(c,'prepare')
-        save('env')
-    else:
-        check(file.exists(), 'Unknown project')
-        c = json.loads(file.read_text())
-    print('Backend port',c['bp'],'Frontend port',c['fp'])
-    if mode in (['status'],['logs']):
-        as_deploy(c,mode[0])
-        return
-    if mode==['admin']:
-        email = ask('Email of the account to make admin',r'[^\s@]+@[^\s@]+')
-        mongo("""
-const r=db.getSiblingDB('app_'+process.env.PROJECT).users.updateOne(
-  {email:process.env.EMAIL,emailVerified:true},{$set:{role:'ADMIN',isApproved:true}});
-if(!r.matchedCount) throw Error('No verified account uses that email. Sign up on the website first.');
-print('Done. Sign out and sign in again.');
-""", PROJECT=app, EMAIL=email)
-        return
-    if mode in (['rebuild'],['update'],['providers']):
-        check(c['step']=='done', 'Use resume first')
-        if mode==['providers']:
-            providers(c)
-        run('/etc/cron.daily/mongo-backup')
-        if mode==['providers']:
-            save('done')
-        as_deploy(c,mode[0])
-        upgrade_upload_route(c)
-        for site in (c['web'],c['api']):
-            probe('https://'+site+'/')
-        return
-    if c['step']=='env':
-        as_deploy(c,'env')
-        save('database')
-    if c['step']=='database':
-        as_deploy(c,'configure')
-        settings = json.loads((HOME/'.config/vps-project'/(app+'.json')).read_text())
-        password = re.search(':([A-Za-z0-9]{40})@', settings['backend']['DATABASE_URL'])[1]
-        mongo("""
-const a=process.env.PROJECT, d=db.getSiblingDB('app_'+a), u='user_'+a, p=process.env.APP_PW;
-if (!db.hello().isWritablePrimary || db.hello().setName!=='rs0') throw Error('Check rs0');
-if (d.getCollectionNames().length) throw Error('This database already has data. Nothing changed.');
-if (d.getUser(u)) d.changeUserPassword(u,p);
-else d.createUser({user:u,pwd:p,roles:['readWrite']});
-print('Database ready');
-""", PROJECT=app, APP_PW=password)
-        save('build')
-    if c['step']=='build':
-        as_deploy(c,'build')
-        save('publish')
-    if c['step']=='publish':
-        publish(c)
-        save('done')
-    print('Installation complete. Visit https://'+c['web'])
-
-if __name__=='__main__':
-    try:
-        main()
-    except sp.CalledProcessError as e:
-        sys.exit('STOP — '+str(e.cmd[0])+' failed. Read the lines above, then see Fix a problem in the guide.')
-VPS_PY
-python3 -I -c 'import sys; compile(open(sys.argv[1]).read(),sys.argv[1],"exec")' "$temp/project"
-install -o root -g root -m 755 "$temp/project" /usr/local/bin/vps-project
-echo 'OK — vps-project is installed'
-)
-```
-
----
-
-# ✅ SERVER READY
-
-You never need to repeat Parts 1 to 3 on this server.
-
----
-
-# PART 4 — PUT YOUR WEBSITE ONLINE
+# PART 3 — PREPARE YOUR WEBSITE
 
 ---
 
@@ -853,57 +379,121 @@ Open the website where you manage your domain and find **DNS settings**. Add two
 - **Cloudflare:** set both records to **DNS only** (grey cloud).
 - Delete any **AAAA** record with the same name.
 
-Then check them. Type each full address without `https://`.
+---
+
+## STEP 11 — Save Your Website's Names
+
+As `root`, paste this box and answer the questions. The server remembers your answers, so you can copy the later boxes **without changing anything**.
+
+| Question | Example |
+|---|---|
+| Project name | `shop` |
+| Website address | `shop.example.com` |
+| API address | `api.shop.example.com` |
+| Backend repository | `your-github-name/your-project` |
+| Frontend repository | Press **Enter** if it is the same repository |
 
 ```bash
 (
-ip=$(curl -4fsS https://checkip.amazonaws.com) || exit 1
-echo "This server: $ip"
-good=yes
-for label in Website API; do
-  read -rp "$label address: " name
-  found=$(getent ahostsv4 "$name" | awk '{print $1}' | sort -u | xargs)
-  six=$(getent ahostsv6 "$name" | awk '$1 !~ /^::ffff:/ {print $1}' | sort -u | xargs)
-  echo "$name -> ${found:-nothing yet} $six"
-  [ "$found" = "$ip" ] && [ -z "$six" ] || good=no
-done
-if [ "$good" = yes ]; then echo 'OK — both addresses point here'; else echo 'WAIT: not ready. Check the records, wait 10 minutes and paste this box again'; fi
+read -rp 'Project name: ' app
+read -rp 'Website address: ' web
+read -rp 'API address: ' api
+read -rp 'Backend repository: ' back
+read -rp 'Frontend repository: ' front
+host='^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$'
+repo='^[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+$'
+front=${front:-$back}
+[[ $app =~ ^[a-z0-9][a-z0-9_-]{0,31}$ ]] || { echo 'STOP: use only small letters and numbers in the project name'; exit 1; }
+[[ $web =~ $host && $api =~ $host && $web != "$api" ]] || { echo 'STOP: check the two addresses. Leave out https://'; exit 1; }
+[[ $back =~ $repo && $front =~ $repo ]] || { echo 'STOP: a repository looks like name/project'; exit 1; }
+mkdir -p /etc/vps-sites
+file=/etc/vps-sites/$app.env
+[ ! -e "$file" ] || { echo "STOP: $app already exists. Use Step 12 to choose it"; exit 1; }
+n=0; while grep -qs "BACKEND_PORT=$((5000+n))$" /etc/vps-sites/*.env || [ -n "$(ss -Hltn "sport = :$((5000+n)) or sport = :$((3000+n))")" ]; do n=$((n+1)); done
+printf '%s\n' "APP=$app" "WEB=$web" "API=$api" "BACKEND_REPO=$back" "FRONTEND_REPO=$front" "BACKEND_PORT=$((5000+n))" "FRONTEND_PORT=$((3000+n))" > "$file"
+cat "$file"
+echo 'OK — names saved'
 )
 ```
 
-DNS changes usually take a few minutes, sometimes a few hours.
+**Typed something wrong?** Correct it with `nano /etc/vps-sites/shop.env`, using your project name. Save with **Ctrl + O**, **Enter**, then **Ctrl + X**.
+
+---
+
+## STEP 12 — Choose the Website
+
+This tells the server which website you are working on. Type your project name.
+
+```bash
+read -rp 'Project name: ' name; [ -f "/etc/vps-sites/$name.env" ] && ln -sfn "/etc/vps-sites/$name.env" /etc/vps-sites/current || echo 'STOP: unknown name'
+```
+
+```bash
+for f in /root/.bashrc /home/deploy/.bashrc; do grep -q vps-sites "$f" || echo '[ -r /etc/vps-sites/current ] && . /etc/vps-sites/current' >> "$f"; done; . /etc/vps-sites/current; echo "Working on: $APP"
+```
+
+**Check:** it shows your project name.
+
+Now check your domain:
+
+```bash
+curl -4 -s https://checkip.amazonaws.com; getent ahosts "$WEB" | grep STREAM; getent ahosts "$API" | grep STREAM
+```
+
+**Check:** all three lines start with the **same IP address**. If a line is missing or different, wait 10 minutes and try again. Do not continue before they match.
+
+---
+
+## STEP 13 — Create the Website's Database
+
+As `root`. This creates a database user and saves the server's settings in one private file.
+
+```bash
+(
+set -e
+. /etc/vps-sites/current
+file=/home/deploy/settings/$APP.env
+[ ! -e "$file" ] || { echo 'STOP: this website already has a database'; exit 1; }
+export APP ADMIN_PW=$(cut -d'"' -f2 /root/mongo-admin.yml) APP_PW=$(openssl rand -hex 20)
+docker exec -e APP -e ADMIN_PW -e APP_PW mongo-rs mongosh admin --quiet --norc --eval '
+db.auth("siteAdmin",process.env.ADMIN_PW);
+const d=db.getSiblingDB("app_"+process.env.APP), u="user_"+process.env.APP;
+if (d.getUser(u)) d.changeUserPassword(u,process.env.APP_PW);
+else d.createUser({user:u,pwd:process.env.APP_PW,roles:["readWrite"]});'
+umask 077
+cat > "$file" <<EOF
+DATABASE_URL='mongodb://user_$APP:$APP_PW@127.0.0.1:27017/app_$APP?authSource=app_$APP&replicaSet=rs0&directConnection=true'
+NODE_ENV=production
+VPS_MODE=true
+PORT=$BACKEND_PORT
+FRONTEND_BASE_URL=https://$WEB
+RESET_PASS_LINK=https://$WEB/auth/reset-password
+GOOGLE_CALLBACK_URL=https://$WEB/api/v1/auth/google/callback
+FACEBOOK_CALLBACK_URL=https://$WEB/api/v1/auth/facebook/callback
+UPLOAD_PROVIDER=vps
+VPS_UPLOAD_DIR=/home/deploy/uploads/$APP
+VPS_UPLOAD_ORIGIN=https://$API
+VPS_FILES_DIR=/home/deploy/uploads/$APP/private
+MAIL_PROVIDER=brevo
+EOF
+chown deploy:deploy "$file"
+echo 'OK — database and settings created'
+)
+```
+
+**What about `.env`?** Your `backend/.env` comes with the code from GitHub. The settings file above only replaces the values that must be different on the server, such as the database address. You do not edit `.env` on the server.
 
 ---
 
 <a id="services"></a>
 
-## STEP 11 — Choose Photos and Email
-
-The installer will ask two questions. **Not sure? Use the first answer in each row.**
-
-| Question | Answer | What it means |
-|---|---|---|
-| Photo storage | `vps` | Photos stay on your server. Nothing to set up. |
-| | `cloudinary` | Photos go to Cloudinary. Its three keys must be in `backend/.env`. |
-| Outgoing mail | `brevo` | Brevo sends your email. Its two SMTP values must be in `backend/.env`. |
-| | `vps` | Your server sends email itself. Harder: finish [Send email from your own server](#send-email-from-your-own-server) first. |
-
-**Using Brevo? Check two things now:**
-
-1. The sender address in `backend/src/shared/emailSender.ts` must be **your** address, and it must be listed as verified in Brevo under **Senders**. If you change it, push the change to GitHub first.
-2. In Brevo's **Security → Authorized IPs** settings, add your server's IP address or turn off the restriction. Otherwise Brevo can block the emails.
-
-Files that users upload in **My Files** always stay on your server and are private.
-
----
-
-## STEP 12 — Get Your Version Line
+## STEP 14 — Check Your Code on Your Computer
 
 ⚠️ **Do this step on your own computer, not in Termius.** Your code must already be pushed to `main`.
 
-1. Open the project in VS Code.
-2. Open **Terminal → New Terminal**. On Windows, choose **Git Bash**.
-3. Paste this box. It checks the code for malware, checks that GitHub has the same version and prints one line.
+1. **Check the sender.** The address in `backend/src/shared/emailSender.ts` must be **your** address, verified in Brevo under **Senders**. If you change it, push the change.
+2. **Check Brevo.** Under **Security → Authorized IPs**, add your server's IP address or turn the restriction off.
+3. **Scan the code.** Open the project in VS Code, choose **Terminal → New Terminal** (on Windows, **Git Bash**) and paste:
 
 ```bash
 (
@@ -927,38 +517,262 @@ fi
 sha=$(git rev-parse HEAD)
 [ "$(git ls-remote origin refs/heads/main | cut -f1)" = "$sha" ] || fail 'GitHub has a different version. Push your code or check who changed it'
 echo 'OK — copy the next line:'
-printf '%s@%s\n' "$slug" "$sha"
+echo "$sha"
 )
 ```
 
-**Copy the last line.** It looks like `owner/project@` followed by 40 letters and numbers.
+**Copy the last line and keep it.** It is the version number of your clean code. Before running anything, you will check that the server downloaded the same version.
 
-**Backend and frontend in two separate repositories?** Run the box in each one and keep both lines.
+**Backend and frontend in separate repositories?** Run the box in both and keep both numbers.
 
 ---
 
-## STEP 13 — Deploy
+# PART 4 — DEPLOY THE BACKEND
 
-Go back to **Termius** and type:
+---
+
+## STEP 15 — Clone the Backend
+
+Go back to **Termius**.
+
+**1. Switch to the app user:**
 
 ```bash
-vps-project
+sudo -iu deploy
 ```
 
-Answer each question and press **Enter**:
+**2. Download the code from GitHub.** Type your passphrase when asked.
 
-| Question | Your answer |
-|---|---|
-| Project name | `shop` |
-| Website hostname | `shop.example.com` |
-| API hostname | `api.shop.example.com` |
-| Photo storage | `vps` (from Step 11) |
-| Outgoing mail | `brevo` (from Step 11) |
-| Full project or backend | Paste the line from Step 12 |
-| Enter passphrase for key | Your passphrase from Step 6 |
-| Frontend (only for two repositories) | The frontend line, then your passphrase |
+If the backend and frontend are in **one repository** (this starter is):
 
-Wait **5 to 15 minutes** while it builds. Near the end, Certbot sets up HTTPS and may ask for:
+```bash
+git clone "git@github.com:$BACKEND_REPO.git" ~/projects/$APP
+```
+
+Only if they are in **two separate repositories**, use this instead:
+
+```bash
+git clone "git@github.com:$BACKEND_REPO.git" ~/projects/$APP/backend
+```
+
+**3. Check the version:**
+
+```bash
+cd ~/projects/$APP/backend && git rev-parse HEAD
+```
+
+**Check:** the number is **the same** as the one from Step 14. If it is different, stop: someone changed the code on GitHub. Repeat Step 14 before you continue.
+
+---
+
+## STEP 16 — Build the Backend
+
+You are still `deploy`.
+
+**1. Check the email keys.** The answer must be `2`. Otherwise, fill in `BREVO_SMTP_USER` and `BREVO_SMTP_PASS` in `backend/.env` on your computer and push. Then follow [Part 7](#part-7--publish-a-new-version) from Step 25, and come back here.
+
+```bash
+cd ~/projects/$APP/backend && grep -cE '^BREVO_SMTP_(USER|PASS)=.+' .env
+```
+
+**2. Install the packages.** This takes a few minutes.
+
+```bash
+cd ~/projects/$APP/backend && npm ci --include=dev
+```
+
+npm may show warnings about vulnerabilities. Ignore them here, and **do not** run `npm audit fix --force`. It can break the app.
+
+**3. Create the database tables:**
+
+```bash
+(set -a; . ~/settings/$APP.env; cd ~/projects/$APP/backend && npx prisma db push)
+```
+
+**Check:** it says **Your database indexes are now in sync**.
+
+**4. Build:**
+
+```bash
+cd ~/projects/$APP/backend && npm run build && echo 'OK — backend built'
+```
+
+---
+
+## STEP 17 — Start the Backend
+
+**1. Create the uploads folder:**
+
+```bash
+mkdir -p -m 700 ~/uploads/$APP
+```
+
+**2. Start it:**
+
+```bash
+(set -a; . ~/settings/$APP.env; cd ~/projects/$APP/backend && pm2 start npm --name "$APP-backend" -- start)
+```
+
+**3. Wait 10 seconds,** then test it:
+
+```bash
+curl -s http://127.0.0.1:$BACKEND_PORT/; echo
+```
+
+**Check:** it says **The server is running!** If not, run `pm2 logs "$APP-backend" --lines 40 --nostream` to see the error.
+
+---
+
+# PART 5 — DEPLOY THE FRONTEND
+
+You are still `deploy`.
+
+---
+
+## STEP 18 — Clone the Frontend
+
+**One repository?** You already downloaded the frontend in Step 15. **Go to Step 19.**
+
+**Two repositories?** Download it now and check the version, as in Step 15:
+
+```bash
+git clone "git@github.com:$FRONTEND_REPO.git" ~/projects/$APP/frontend
+```
+
+```bash
+cd ~/projects/$APP/frontend && git rev-parse HEAD
+```
+
+---
+
+## STEP 19 — Build the Frontend
+
+**1. Tell the frontend its web addresses:**
+
+```bash
+cat > ~/projects/$APP/frontend/.env.production.local <<EOF
+NEXT_PUBLIC_ENV=production
+NEXT_PUBLIC_PORT=$BACKEND_PORT
+NEXT_PUBLIC_BASE_URL=https://$WEB/api/v1
+NEXT_PUBLIC_DEV_BASE_URL=https://$WEB/api/v1
+NEXT_PUBLIC_WS_URL=wss://$WEB/ws
+EOF
+```
+
+**2. Install the packages:**
+
+```bash
+cd ~/projects/$APP/frontend && npm ci --include=dev
+```
+
+**3. Build.** This takes a few minutes.
+
+```bash
+cd ~/projects/$APP/frontend && npm run build && cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/ && echo 'OK — frontend built'
+```
+
+---
+
+## STEP 20 — Start the Frontend
+
+**1. Start it:**
+
+```bash
+cd ~/projects/$APP/frontend && PORT=$FRONTEND_PORT HOSTNAME=127.0.0.1 NODE_ENV=production pm2 start .next/standalone/server.js --name "$APP-frontend"
+```
+
+**2. Wait 10 seconds,** then test it:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$FRONTEND_PORT/
+```
+
+**Check:** it says `200`.
+
+**3. Remember both apps after a restart:**
+
+```bash
+pm2 save
+```
+
+**4. Go back to root:**
+
+```bash
+exit
+```
+
+**5. Start the apps by themselves after a restart:**
+
+```bash
+echo '@reboot deploy /bin/bash -c ". /home/deploy/.nvm/nvm.sh && pm2 resurrect"' > /etc/cron.d/deploy-pm2
+```
+
+---
+
+# PART 6 — PUT IT ONLINE
+
+Do this part as `root`.
+
+---
+
+## STEP 21 — Connect Your Domain
+
+Nginx receives visitors and sends them to your apps.
+
+**1. Create the Nginx settings:**
+
+```bash
+(
+. /etc/vps-sites/current
+headers='proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_read_timeout 3600s;
+    client_max_body_size 20m;
+    access_log off;'
+upload="location = /api/v1/users/upload-file {
+        proxy_pass http://127.0.0.1:$BACKEND_PORT;
+        client_max_body_size 501m;
+        proxy_request_buffering off;
+    }"
+cat > "/etc/nginx/conf.d/$APP.conf" <<EOF
+server {
+    listen 80;
+    server_name $WEB;
+    $headers
+    $upload
+    location /api/v1/ { proxy_pass http://127.0.0.1:$BACKEND_PORT; }
+    location = /ws { proxy_pass http://127.0.0.1:$BACKEND_PORT; }
+    location / { proxy_pass http://127.0.0.1:$FRONTEND_PORT; }
+}
+server {
+    listen 80;
+    server_name $API;
+    $headers
+    $upload
+    location / { proxy_pass http://127.0.0.1:$BACKEND_PORT; }
+}
+EOF
+)
+```
+
+**2. Test and load them:**
+
+```bash
+nginx -t && systemctl reload nginx && echo 'OK — Nginx is ready'
+```
+
+---
+
+## STEP 22 — Turn On HTTPS
+
+```bash
+. /etc/vps-sites/current; certbot --nginx --redirect -d "$WEB" -d "$API"
+```
 
 | Question | Your answer |
 |---|---|
@@ -966,70 +780,62 @@ Wait **5 to 15 minutes** while it builds. Near the end, Certbot sets up HTTPS an
 | Agree to the terms | `Y` |
 | Share your email with EFF | `N` |
 
-**Check:** the last line says **Installation complete. Visit https://…**
+**Check:** it says **Congratulations** or **Successfully deployed certificate**. HTTPS renews itself from now on.
 
-If it stops before that, type `vps-project resume` and enter the same project name. It continues where it stopped.
+Now test both addresses:
 
-**A text editor opened?** Your code has no `.env` file on GitHub. Fill in the values after each `=`. Save with **Ctrl + O**, **Enter**, then close with **Ctrl + X**.
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' "https://$WEB/"; curl -s "https://$API/"; echo
+```
+
+**Check:** the first line is `200` and the second says **The server is running!**
 
 ---
 
-# PART 5 — CHECK EVERYTHING
-
----
-
-## STEP 14 — Try the Website
+## STEP 23 — Try the Website
 
 - [ ] Open your website address. The home page appears.
-- [ ] Open your API address. It says **The server is running!**
 - [ ] Sign up with your own email. The code arrives.
 - [ ] Sign out and sign in again.
 - [ ] Upload a profile photo.
 - [ ] Open **Dashboard → Profile → My Files**. Upload a file and download it again.
 
-No email? See [Part 8](#part-8--fix-a-problem).
-
----
-
-## STEP 15 — Make Yourself Admin
-
-Sign up on your website first and enter the emailed code. Then run this in Termius and type your project name and email:
+**Make yourself admin.** After you sign up and enter the emailed code, run this as `root` and type your email:
 
 ```bash
-vps-project admin
+(
+. /etc/vps-sites/current
+read -rp 'Your email: ' EMAIL
+export APP EMAIL ADMIN_PW=$(cut -d'"' -f2 /root/mongo-admin.yml)
+docker exec -e APP -e EMAIL -e ADMIN_PW mongo-rs mongosh admin --quiet --norc --eval '
+db.auth("siteAdmin",process.env.ADMIN_PW);
+const r=db.getSiblingDB("app_"+process.env.APP).users.updateOne({email:process.env.EMAIL,emailVerified:true},{$set:{role:"ADMIN",isApproved:true}});
+print(r.matchedCount ? "OK — sign out and sign in again" : "STOP: no verified account uses that email");'
+)
 ```
-
-**Check:** it says **Done**. Sign out and sign in again.
 
 ---
 
-## STEP 16 — Test a Restart
-
-This proves that everything comes back on its own.
+## STEP 24 — Test a Restart
 
 ```bash
 reboot
 ```
 
-**Wait two minutes**, connect again and run:
+**Wait two minutes**, connect again and check both apps:
 
 ```bash
-vps-project status
+sudo -iu deploy bash -ic 'pm2 list'
 ```
 
-**Check:** the backend and frontend both say **online**, and your website opens.
-
-Last, test HTTPS renewal and the backups:
+**Check:** both say **online**, and your website opens. Then test HTTPS renewal and backups:
 
 ```bash
-(
-set -e
 certbot renew --dry-run
-/etc/cron.daily/mongo-backup
-/etc/cron.daily/vps-uploads
-ls -lh /var/backups/mongo /var/backups/vps-uploads
-echo 'OK — renewal and backups work'
-)
+```
+
+```bash
+/etc/cron.daily/mongo-backup && /etc/cron.daily/vps-uploads && ls -lh /var/backups/mongo /var/backups/vps-uploads
 ```
 
 ---
@@ -1040,107 +846,143 @@ You can close Termius. The website keeps running.
 
 ---
 
-# PART 6 — PUBLISH A NEW VERSION
+# PART 7 — PUBLISH A NEW VERSION
 
-1. Push your new code to `main` on GitHub.
-2. Repeat **[Step 12](#step-12--get-your-version-line)** on your computer and copy the new line.
-3. In Termius, run:
+---
+
+## STEP 25 — Download the New Code
+
+1. Push your new code to `main`.
+2. Repeat **[Step 14](#step-14--check-your-code-on-your-computer)** on your computer and copy the new version number.
+3. In Termius, as `root`, save a backup:
 
 ```bash
-vps-project update
+/etc/cron.daily/mongo-backup && echo 'OK — backup saved'
 ```
 
-| Question | Your answer |
-|---|---|
-| Project name | `shop` |
-| Reviewed owner/repo@commit | Paste the new line. With two repositories, press **Enter** to skip the one that did not change. |
-| Enter passphrase for key | Your passphrase from Step 6 |
-| Type yes if you made these changes | Appears only when `.env` or the database structure changed. Type `yes` if that was you. |
+4. **More than one website?** Choose the right one with the first box of [Step 12](#step-12--choose-the-website).
+5. Switch to the app user:
 
-The command backs up the database, builds the new version and restarts the website. The site may be slow or offline for a few minutes.
+```bash
+sudo -iu deploy
+```
 
-**Check:** the last two lines show your addresses with `200`. Open the website and try what you changed.
+6. Download the new code without using it yet:
+
+```bash
+cd ~/projects/$APP/backend && git fetch origin main && git rev-parse FETCH_HEAD
+```
+
+**Check:** the last line is **the same** as your version number. If not, stop and repeat Step 14.
+
+7. Use the new code:
+
+```bash
+git merge --ff-only FETCH_HEAD
+```
+
+**Two repositories?** Repeat 6 and 7 with `frontend` instead of `backend` if the frontend changed.
+
+---
+
+## STEP 26 — Update the Backend
+
+Skip this step if only the frontend changed. Run one box at a time.
+
+```bash
+cd ~/projects/$APP/backend && npm ci --include=dev
+```
+
+```bash
+(set -a; . ~/settings/$APP.env; cd ~/projects/$APP/backend && npx prisma db push)
+```
+
+```bash
+cd ~/projects/$APP/backend && npm run build && echo 'OK — backend built'
+```
+
+```bash
+(set -a; . ~/settings/$APP.env; pm2 restart "$APP-backend" --update-env && pm2 save)
+```
+
+---
+
+## STEP 27 — Update the Frontend
+
+Skip this step if only the backend changed.
+
+```bash
+cd ~/projects/$APP/frontend && npm ci --include=dev
+```
+
+```bash
+cd ~/projects/$APP/frontend && npm run build && cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/ && echo 'OK — frontend built'
+```
+
+```bash
+pm2 restart "$APP-frontend" && pm2 save
+```
+
+Return to root, then open your website and try the change:
+
+```bash
+exit
+```
 
 **The new version is broken?** Undo the change on your computer with `git revert`, push it and repeat this part.
 
 ---
 
-# PART 7 — ADD ANOTHER WEBSITE
+# PART 8 — ADD ANOTHER WEBSITE
 
-Use the same server. Repeat only **Parts 4 and 5** with a new project name and two new addresses, for example `food`, `food.example.com` and `api.food.example.com`.
+Use the same server. Repeat **Parts 3 to 6** with a new project name and two new addresses, for example `food`, `food.example.com` and `api.food.example.com`.
 
-Each website gets its own database, password, ports and HTTPS certificate automatically. Your GitHub key must be able to open the new project. Each site needs memory, so plan about 1 GB of RAM per website.
+The server chooses free ports. Your GitHub key must be able to open the new project. Plan about 1 GB of RAM per website.
 
 ---
 
-# PART 8 — FIX A PROBLEM
+# PART 9 — FIX A PROBLEM
 
-## Start Here
+## Look at the Apps
 
-```bash
-vps-project status
-```
+Switch to the app user with `sudo -iu deploy`, then:
 
-```bash
-vps-project logs
-```
+| I want to… | Type |
+|---|---|
+| See if the apps are running | `pm2 list` |
+| Read backend errors | `pm2 logs "$APP-backend" --lines 40 --nostream` |
+| Read frontend errors | `pm2 logs "$APP-frontend" --lines 40 --nostream` |
+| Restart the backend | `pm2 restart "$APP-backend"` |
+| Restart the frontend | `pm2 restart "$APP-frontend"` |
+| Go back to root | `exit` |
 
-`status` shows whether the website is running. `logs` shows the latest error messages. Logs can contain private data, so do not post them publicly.
+Logs can contain private data, so do not post them publicly.
 
 ## Common Problems
 
 | Problem | What to do |
 |---|---|
-| I lost the connection in Steps 1–9 | Reconnect and paste the same box again. |
-| I lost the connection in Step 13, or it stopped | Run `vps-project resume`. |
-| `Unknown project` after `resume` | Nothing was saved yet. Run `vps-project` again. |
-| `This project already exists` | Use `vps-project resume`, or `vps-project update` if the site is already online. |
-| `Origin or reviewed main commit differs` or `Remote main differs from reviewed commit` | GitHub has a newer version than your line. Repeat Step 12. |
-| `Permission denied (publickey)` | Repeat Step 6. |
-| `Missing BREVO_SMTP_USER` or similar | Fill in that value in `backend/.env` on your computer, commit and push. Then see **Fix settings before the first deploy finishes** below. |
-| Certbot failed | Repeat the check in Step 10 and make sure ports 80 and 443 are open at your provider. Then run `vps-project resume`. |
-| The website shows **502** | Run `vps-project logs`, then `vps-project rebuild`. |
-| The build stopped with **Killed** | The server ran out of memory. Choose a bigger server plan, then run `resume` or `rebuild`. |
-| Emails do not arrive | Check spam, then Brevo's **Transactional → Logs**. Check the sender and authorized IPs in Step 11. |
+| I lost the connection | Reconnect. In Parts 4, 5 and 7, type `sudo -iu deploy` again. Repeat the last box. |
+| `$APP` is empty, or a path looks wrong | Repeat [Step 12](#step-12--choose-the-website), then type `sudo -iu deploy` again. |
+| `Could not get lock` or `Unable to lock` | Ubuntu is updating itself. Wait five minutes and repeat the box. |
+| `Permission denied (publickey)` | Repeat Step 6, parts 2 to 5. |
+| `destination path already exists` | The code is already downloaded. Continue with the version check. |
+| The container name `mongo-rs` is already in use | MongoDB already exists. Run `docker start mongo-rs` and continue. |
+| `already initialized` in Step 7 | That part is already done. Continue. |
+| `already exists` in Step 8 | That part is already done. Continue. |
+| `Script already launched` | The app already runs. Use the restart command above. |
+| The build stopped with **Killed** | The server ran out of memory. Choose a bigger server plan and repeat the box. |
+| Certbot failed | Check your domain with the last box of Step 12. Make sure ports 80 and 443 are open at your provider. |
+| The website shows **502** | An app is not running. Read its errors, then restart it. |
+| Emails do not arrive | Check spam, then Brevo's **Transactional → Logs**. Check the sender and authorized IPs in Step 14. |
 | Uploads fail | One file can be up to 500 MB. Each user gets 2 GB and 100 files. Run `df -h /` to see free disk space. |
-| The database is down | Run `docker start mongo-rs`, then `docker logs --tail 30 mongo-rs`. |
+| The database is down | As root, run `docker start mongo-rs`, then `docker logs --tail 30 mongo-rs`. |
 
 **Never delete the database, its Docker volumes or its password files to fix an error.** Take a snapshot at your provider and ask for help instead.
 
-## Fix Settings Before the First Deploy Finishes
-
-If `.env` was wrong during Step 13, pull the corrected version, then continue. Get the new line from Step 12 first.
-
-```bash
-(
-set -e
-read -rp 'Project name: ' app
-read -rp 'New version line: ' line
-cd "/home/deploy/projects/$app"
-if [ ! -d .git ]; then read -rp 'Which one, backend or frontend: ' part; cd "$part"; fi
-sudo -Hu deploy git fetch origin main
-[ "$(sudo -Hu deploy git rev-parse FETCH_HEAD)" = "${line#*@}" ] || { echo 'STOP: GitHub has a different version. Repeat Step 12'; exit 1; }
-sudo -Hu deploy git checkout --detach "${line#*@}"
-echo 'OK — now run: vps-project resume'
-)
-```
-
-## All Commands
-
-| I want to… | Type |
-|---|---|
-| Add a website | `vps-project` |
-| Continue an unfinished install | `vps-project resume` |
-| Publish a new version | `vps-project update` |
-| Build the same version again | `vps-project rebuild` |
-| See if the site is running | `vps-project status` |
-| Read error messages | `vps-project logs` |
-| Make an account admin | `vps-project admin` |
-| Change photo or email service | `vps-project providers` |
-
 ---
 
-# PART 9 — RESTORE A BACKUP
+# PART 10 — RESTORE A BACKUP
 
 ⚠️ Restoring **replaces** current data with older data. Use it only when data is lost or damaged.
 
@@ -1152,7 +994,7 @@ The box shows your backups, then asks which one to use. It saves a fresh copy fi
 (
 set -euo pipefail
 read -rp 'Project name: ' app
-[ -f "/var/lib/vps-project/$app.json" ] || { echo 'STOP: unknown project'; exit 1; }
+[ -f "/etc/vps-sites/$app.env" ] || { echo 'STOP: unknown project'; exit 1; }
 ls -1 /var/backups/mongo/rs0-*.gz
 read -rp 'Paste the backup file to use: ' file
 gzip -t "$file"
@@ -1174,7 +1016,7 @@ This brings back missing files. Newer files stay.
 (
 set -euo pipefail
 read -rp 'Project name: ' app
-[ -f "/var/lib/vps-project/$app.json" ] || { echo 'STOP: unknown project'; exit 1; }
+[ -f "/etc/vps-sites/$app.env" ] || { echo 'STOP: unknown project'; exit 1; }
 ls -1 /var/backups/vps-uploads/uploads-*.tar.gz
 read -rp 'Paste the backup file to use: ' file
 gzip -t "$file"
@@ -1186,16 +1028,28 @@ echo 'OK — files restored'
 
 ---
 
-# PART 10 — EXTRA OPTIONS
+# PART 11 — EXTRA OPTIONS
 
 Skip this part unless you need it.
 
 ## Change the Photo or Email Service
 
-Put the new service's keys in `backend/.env` and publish them with Part 6. Then run:
+Put the new service's keys in `backend/.env` and publish them with Part 7. Then, as `deploy`, open the server's settings:
 
 ```bash
-vps-project providers
+nano ~/settings/$APP.env
+```
+
+| Setting | Choices |
+|---|---|
+| `UPLOAD_PROVIDER` | `vps` or `cloudinary` |
+| `MAIL_PROVIDER` | `brevo` or `vps` |
+| `VPS_MAIL_FROM` | Add this line only for `vps` email, such as `VPS_MAIL_FROM=noreply@example.com` |
+
+Save with **Ctrl + O**, **Enter**, **Ctrl + X**. Then restart the backend:
+
+```bash
+(set -a; . ~/settings/$APP.env; pm2 restart "$APP-backend" --update-env && pm2 save)
 ```
 
 Old photos keep working. Test a photo and an email afterwards.
@@ -1279,7 +1133,7 @@ echo 'OK — add these three TXT records to your DNS'
 opendkim-testkey -d "$(postconf -h mydomain)" -s vps -k /etc/opendkim/keys/vps.private -vvv
 ```
 
-Look for **key OK**. Then answer `vps` for outgoing mail, or run `vps-project providers` for an existing website. Enter a sender such as `noreply@example.com`.
+Look for **key OK**. Then follow [Change the photo or email service](#change-the-photo-or-email-service) and set `MAIL_PROVIDER=vps`.
 
 If an email does not arrive, run `postqueue -p` to see waiting messages and the reason.
 
